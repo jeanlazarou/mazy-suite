@@ -38,7 +38,10 @@ def build_parser():
     parser.add_argument(
         "--model",
         default="large-v3",
-        help="whisper model to use (default: large-v3)",
+        help=(
+            "whisper model to use, by name or as a fine-tuned checkpoint "
+            "file from tools/train (default: large-v3)"
+        ),
     )
     parser.add_argument(
         "--language",
@@ -100,14 +103,23 @@ def build_parser():
         ),
     )
     parser.add_argument(
-        "--anchor",
+        "--quick",
         action="store_true",
         help=(
-            "experimental: also transcribe the audio freely and use the "
-            "lines it recognises as control points to correct the "
-            "alignment. Roughly doubles the run. Helps when the aligner "
-            "loses sync across a long instrumental passage; it cannot "
-            "help when the transcript recognises nothing"
+            "skip the second pass that transcribes the audio freely and "
+            "re-warps the alignment onto the lines it recognises. About "
+            "half the time, but a draft that lost its place across an "
+            "instrumental break stays lost"
+        ),
+    )
+    parser.add_argument(
+        "--second-model",
+        metavar="MODEL",
+        help=(
+            "experimental: also align with this model (a name, or a "
+            "checkpoint file from tools/train) and keep whichever draft "
+            "leaves fewer regions in silence; a tie keeps the --model "
+            "draft. Roughly doubles the run. Needs a lyrics file"
         ),
     )
     parser.add_argument(
@@ -156,6 +168,8 @@ def main(argv=None):
         sys.exit(f"Audio file not found: {args.audio}")
     if args.lyrics is not None and not args.lyrics.exists():
         sys.exit(f"Lyrics file not found: {args.lyrics}")
+    if args.second_model is not None and args.lyrics is None:
+        sys.exit("--second-model needs a lyrics file")
 
     max_duration = args.max_duration if args.max_duration > 0 else None
 
@@ -174,44 +188,83 @@ def main(argv=None):
 
         audio = separate_vocals(audio, demucs_device)
 
+    from .align import load_audio, load_lyrics, transcribe
+
+    audio_data = load_audio(audio)
+    lines = load_lyrics(args.lyrics) if args.lyrics is not None else None
+
+    draft = make_draft(
+        audio_data, lines, args.model, whisper_device, args, max_duration
+    )
+
+    if args.second_model is not None:
+        second = make_draft(
+            audio_data, lines, args.second_model, whisper_device, args,
+            max_duration,
+        )
+        draft = keep_better(draft, second, audio_data, args)
+
+    segments, stages, failed, heard_segments, matched = draft
+
+    if not segments:
+        sys.exit("No segments produced; nothing to write")
+
+    write_srt(segments, output)
+    print(f"Wrote {len(segments)} entries to {output}")
+
+    notes = report_warnings(segments, audio_data, args)
+
+    if args.debug:
+        if heard_segments is None and args.lyrics is not None:
+            # the transcript is independent evidence of where the singing
+            # is; worth the extra pass when the point is to investigate
+            print("Transcribing for the debug timeline...")
+            heard_segments = transcribe(
+                audio_data, args.model, whisper_device, args.language
+            )
+
+        write_debug(
+            output, audio_data, args, stages, notes, heard_segments, failed,
+            matched, lines,
+        )
+
+
+def make_draft(audio_data, lines, model_name, device, args, max_duration):
+    """One finished draft from one model.
+
+    Aligned to the lyrics (or transcribed when there are none), anchored
+    unless --quick, trimmed and made legal. Returns (segments, stages,
+    failed, heard, matched).
+    """
     from .align import (
         LyricsCountMismatch,
         align_lyrics,
-        load_audio,
-        load_lyrics,
+        failed_indexes,
         transcribe,
     )
 
-    audio_data = load_audio(audio)
-
     stages = []
     failed = set()
-    heard_segments = None
+    heard = None
     matched = []
 
-    if args.lyrics is not None:
-        lines = load_lyrics(args.lyrics)
+    if lines is not None:
         try:
             segments = align_lyrics(
-                audio_data, lines, args.model, whisper_device, args.language
+                audio_data, lines, model_name, device, args.language
             )
         except LyricsCountMismatch as error:
             sys.exit(str(error))
 
-        from .align import failed_indexes
-
         failed = failed_indexes(segments)
         stages.append(("aligned", list(segments)))
 
-        if args.anchor:
-            from .anchor import anchor_segments, better_draft
+        if not args.quick:
+            from .anchor import anchor_segments, better_draft, control_points
             from .trim import voiced_frames
 
             print("Transcribing again to cross-check the alignment...")
-            heard = transcribe(
-                audio_data, args.model, whisper_device, args.language
-            )
-            from .anchor import control_points
+            heard = transcribe(audio_data, model_name, device, args.language)
 
             rewarped, used = anchor_segments(segments, lines, heard)
             matched = control_points(segments, lines, heard)
@@ -222,7 +275,6 @@ def main(argv=None):
                 segments, rewarped, voiced_frames(audio_data, args.trim_db)
             )
 
-            heard_segments = heard
             if kept == "anchored":
                 stages.append(("anchored", list(segments)))
 
@@ -231,9 +283,8 @@ def main(argv=None):
                 f"kept the {kept} timings"
             )
     else:
-        segments = transcribe(
-            audio_data, args.model, whisper_device, args.language
-        )
+        print("Transcribing (no lyrics file given, expect rough words)...")
+        segments = transcribe(audio_data, model_name, device, args.language)
 
     if not args.no_trim:
         from .trim import trim_segments
@@ -254,30 +305,36 @@ def main(argv=None):
         min_duration=args.min_duration,
         max_duration=max_duration,
     )
-
-    if not segments:
-        sys.exit("No segments produced; nothing to write")
-
     stages.append(("final", list(segments)))
 
-    write_srt(segments, output)
-    print(f"Wrote {len(segments)} entries to {output}")
+    return segments, stages, failed, heard, matched
 
-    notes = report_warnings(segments, audio_data, args)
 
-    if args.debug:
-        if heard_segments is None and args.lyrics is not None:
-            # the transcript is independent evidence of where the singing
-            # is; worth the extra pass when the point is to investigate
-            print("Transcribing for the debug timeline...")
-            heard_segments = transcribe(
-                audio_data, args.model, whisper_device, args.language
-            )
+def keep_better(first, second, audio_data, args):
+    """Of the --model and --second-model drafts, the one with fewer regions
+    in silence; a tie keeps the --model draft.
 
-        write_debug(
-            output, audio_data, args, stages, notes, heard_segments, failed,
-            matched, lines if args.lyrics is not None else None,
-        )
+    The judgement anchoring makes between its two drafts. The draft not
+    kept goes into the debug timeline as its own lane.
+    """
+    from .anchor import count_in_silence
+    from .trim import voiced_frames
+
+    voiced = voiced_frames(audio_data, args.trim_db)
+    silent = [count_in_silence(draft[0], voiced) for draft in (first, second)]
+
+    if silent[1] < silent[0]:
+        kept, other, name = second, first, args.second_model
+    else:
+        kept, other, name = first, second, args.model
+
+    print(
+        f"Kept the {Path(name).name} draft: {min(silent)} of {len(kept[0])} "
+        f"regions in silence against {max(silent)}"
+    )
+    kept[1].append(("not kept", list(other[0])))
+
+    return kept
 
 
 def report_warnings(segments, audio_data, args):
@@ -303,10 +360,19 @@ def report_warnings(segments, audio_data, args):
         print("\nThis draft has signs of a lost alignment:")
         for note in notes:
             print(f"  - {note}")
-        print(
-            "  Re-running with --anchor repairs some of these; see "
-            "docs/how-it-works.md"
-        )
+        if args.lyrics is None:
+            hint = "Aligning to a lyrics file is far more reliable"
+        elif args.quick:
+            hint = "Re-running without --quick repairs some of these"
+        elif args.second_model is None:
+            hint = (
+                "Re-running with --second-model (a model trained on your "
+                "own songs) repairs some of these"
+            )
+        else:
+            hint = "These regions need placing by hand in player_editor"
+
+        print(f"  {hint}; see docs/how-it-works.md")
 
     return notes
 

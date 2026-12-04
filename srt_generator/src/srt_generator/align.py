@@ -1,3 +1,6 @@
+from pathlib import Path
+
+
 class LyricsCountMismatch(RuntimeError):
     """The aligner did not return exactly one segment per lyrics line."""
 
@@ -32,15 +35,47 @@ def load_audio(audio_path):
     return whisper_load_audio(str(audio_path))
 
 
+def load_model(model_name, device):
+    """A named whisper model, or a fine-tuned checkpoint file.
+
+    whisper loads a checkpoint file with its default alignment heads (every
+    head in the last half of the decoder) rather than the ones chosen for
+    the base model, so alignment would run on different heads without any
+    warning. So a checkpoint must name its heads, and one that does not is
+    refused.
+    """
+    import stable_whisper
+
+    print(f"Loading whisper model {model_name} (device={device})...")
+
+    if not Path(model_name).is_file():
+        return stable_whisper.load_model(model_name, device=device)
+
+    import torch
+    from whisper.model import ModelDimensions, Whisper
+
+    checkpoint = torch.load(model_name, map_location="cpu", weights_only=True)
+
+    if "alignment_heads" not in checkpoint:
+        raise ValueError(
+            f"{model_name} does not say which alignment heads to use; "
+            f"whisper's default heads would change every alignment"
+        )
+
+    model = Whisper(ModelDimensions(**checkpoint["dims"]))
+    model.load_state_dict(checkpoint["model_state_dict"])
+    model.set_alignment_heads(checkpoint["alignment_heads"].encode())
+    stable_whisper.modify_model(model)
+
+    return model.to(device)
+
+
 def align_lyrics(audio, lyrics_lines, model_name, device, language):
     """Force-align known lyrics lines onto the audio.
 
     Returns (start, end, text) tuples, one per lyrics line.
     """
-    import stable_whisper
-
-    print(f"Loading whisper model {model_name} (device={device})...")
-    model = stable_whisper.load_model(model_name, device=device)
+    model = load_model(model_name, device)
 
     print(f"Aligning {len(lyrics_lines)} lyrics lines...")
     result = model.align(
@@ -99,17 +134,13 @@ def pair_with_lyrics(timings, lyrics_lines):
 
 
 def transcribe(audio, model_name, device, language):
-    """Fallback when no lyrics file is given: free transcription.
+    """Free transcription: the draft when no lyrics file is given, and the
+    independent evidence anchoring checks an alignment against.
 
-    Word accuracy on songs is rough; the point is a structurally valid
-    draft with usable timings.
+    Word accuracy on songs is rough; the point is usable timings.
     """
-    import stable_whisper
+    model = load_model(model_name, device)
 
-    print(f"Loading whisper model {model_name} (device={device})...")
-    model = stable_whisper.load_model(model_name, device=device)
-
-    print("Transcribing (no lyrics file given, expect rough words)...")
     result = model.transcribe(audio, language=language, vad=True)
 
     return [

@@ -73,7 +73,11 @@ directly, rather than being decoded a second
 time.](images/pipeline.svg)
 
 Omitting the lyrics file swaps `align_lyrics` for `align.transcribe` and
-changes nothing downstream.
+changes nothing downstream. With a lyrics file, the alignment is then checked
+against a free transcription and re-warped onto the lines it recognises,
+unless `--quick` is given; the diagram leaves that pass out, and [§ A second
+opinion from the transcript](#a-second-opinion-from-the-transcript) describes
+it.
 
 The audio is decoded exactly once. The same float array feeds the aligner and
 the trimmer, so the energy gate measures the identical samples the alignment
@@ -574,7 +578,14 @@ digits failed to align, against 19% of lines without** — a 2.3× hazard. Only
 21 digit lines were in that sample, so treat the ratio as indicative, but the
 direction is not in doubt.
 
-Spelling numbers out in the lyrics file costs nothing and removes the hazard.
+Spelling numbers out in the lyrics file helps on average, and it is not free.
+Over the 38 songs, with every number written the way it is sung, re-placed
+regions went from 434 to 412: "Into Chaos" from 30 to 11, "City to City" from
+42 to 20. But "Rumors Today" went from 15 to 36 with `6:30` written *six
+thirty*, which is how it is sung. The text was right and the draft got worse:
+a small, correct change to the input moved where the aligner loses the song,
+the same sensitivity [§ A second model, trained on the
+singer](#a-second-model-trained-on-the-singer) shows.
 
 ### Sung pronunciation: the same hazard, generalised
 
@@ -830,8 +841,11 @@ Wrote 40 entries to song.srt
 This draft has signs of a lost alignment:
   - entries 22-36 look collapsed: 15 regions packed into 3.7s around 2:22
   - 26 of 40 regions sit where nothing is sung: 1:30, 1:39, 1:59, 2:01, +22 more
-  Re-running with --anchor repairs some of these
+  Re-running with --second-model (a model trained on your own songs) repairs some of these; see docs/how-it-works.md
 ```
+
+The last line points at whatever this run did not try: running without
+`--quick`, then a trained model.
 
 It is phrased as *look here*, never as *this is fine*, because the silence
 check misses 38% of misplaced regions. A quiet draft can still be wrong.
@@ -840,7 +854,7 @@ check misses 38% of misplaced regions. A quiet draft can still be wrong.
 
 `--debug` writes a self-contained HTML timeline next to the SRT: the voiced
 audio and every stage — the raw alignment, the trim, the invariant pass, and
-the transcript and re-warp when `--anchor` runs — drawn on one shared time
+the transcript and re-warp unless `--quick` skips them — drawn on one shared time
 axis, with each region hovering to show its index, times and text. Lines the
 aligner failed outright are marked in red on the alignment lane.
 
@@ -853,8 +867,10 @@ Every finding about failure blocks above came out of it.
 
 ### A second opinion from the transcript
 
-`--anchor` is an opt-in second pass, and the reasoning behind it is that the
-two things whisper can do fail in *different* ways. Forced alignment knows the
+Anchoring is a second pass, on by default since 2026-11-29 and skipped with
+`--quick`; until then it was the opt-in `--anchor`, which is the name the
+measurements below were made under. The reasoning behind it is that the two
+things whisper can do fail in *different* ways. Forced alignment knows the
 words exactly but is obliged to place every line, in order, so a drift is
 permanent. Free transcription gets the words wrong on songs — but it is under
 no obligation to account for a lyrics line, so where it does hear something,
@@ -982,7 +998,7 @@ opening.
 | median move | **49.94 s** |
 | largest move | 126.83 s |
 | collapsed runs | **4** |
-| `--anchor` | no change |
+| anchoring | no change |
 
 A median move of 50 seconds on a 4.2-minute song means the typical line was
 not merely late, it was somewhere else in the song entirely. Editing that is
@@ -1006,7 +1022,7 @@ recorded here as something to watch, with the one-way reading from [§ None of
 them is a clean separator](#none-of-them-is-a-clean-separator) still
 standing: many runs means trouble, few runs does not mean safety.
 
-**`--anchor` could not touch it.** The second pass matched 25 of its 33 lines
+**Anchoring could not touch it.** The second pass matched 25 of its 33 lines
 to the transcript — more than it matched on "Into Chaos", which was the
 previous example of this ceiling — and the selector still preferred the
 original draft. Having control points is not sufficient; they have to be in
@@ -1016,28 +1032,161 @@ draft that has *drifted* and cannot rescue one that never found the song.
 It ties "Into Chaos" at 91% for the worst in the corpus, and is worse by the
 measure that matters: 1 of 33 regions usable against 3 of 32.
 
+### A second model, trained on the singer
+
+whisper is trained mostly on speech, and every song here has the same singer.
+A corrected SRT is timed text over audio, which is the form whisper learns
+from, so the corrected songs can teach the model this voice. `singer-v2` is
+`large-v3` fine-tuned on 78 songs from six other albums by the same singer:
+small LoRA adapters on the attention layers, merged into the weights
+afterwards, 20 minutes on the GPU of an M5 Max. The method, the data checks
+and every run are in [training-plan.md](training-plan.md); the tools are in
+`tools/train/`.
+
+One thing had to be checked before any of it could be trusted. Alignment
+reads a fixed set of cross-attention heads, chosen for `large-v3`. whisper
+gives a model loaded from a checkpoint file its *default* heads instead,
+every head in the last half of the decoder, and says nothing about it. So a
+trained checkpoint carries the heads it was trained around, and the loader
+refuses a checkpoint that does not. Saved and reloaded without training, the
+model reproduces today's drafts byte for byte.
+
+**On its own, the trained model is not better.** On the 38 songs it cut
+re-placed regions from 412 to 376 (lyrics with digits spelled out, for both
+models), but "already right" fell and four clean songs collapsed — "No Love
+Guarantee" from 2 to 36, "Needless Days" from 3 to 29. On 26 songs from two
+albums it never saw, it was level with today's model: 223 re-placed against
+221.
+
+It fails on *different* songs, though, and the songs change from one training
+run to the next:
+
+| song | `large-v3` | first trained model | `singer-v2` |
+|---|---|---|---|
+| Still In Debt | 30 | 1 | 1 |
+| Rumors Today | 36 | 36 | 3 |
+| Lost | 20 | 19 | 2 |
+| No Love Guarantee | 2 | 1 | 36 |
+| Needless Days | 3 | 3 | 29 |
+
+This is the Silero VAD result again: a modest change to the model moves where
+the aligner loses a song, which says the block failures are sensitive to
+small perturbations rather than fixed by something in the song.
+
+**As a second draft, kept only when it leaves fewer regions in silence, it
+helps.** This is the rule anchoring uses, unchanged:
+
+| | `large-v3` | better of the two | change |
+|---|---|---|---|
+| 38 songs: re-placed | 412 | 303 | −26% |
+| 38 songs: already right | 611 | 640 | |
+| 26 fresh songs: re-placed | 221 | 195 | −12% |
+| 26 fresh songs: already right | 385 | 388 | |
+
+The 26 fresh songs are the honest figure: the rule was chosen after seeing the
+38, and the two fresh albums played no part in training or in choosing it. On
+them it hurt no song, keeping the trained draft five times and improving each
+one ("Tampered Feelings" from 11 re-placed to 0, "Crazy Boy" from 11 to 3). On
+the 38 it hurt one, "Megaphone", from 3 to 11: the trained draft's lost lines
+sat on other singing, where a count of regions in silence cannot see them.
+
+"Still In Debt", the draft its author threw away, goes from 30 re-placed
+regions to 1 with either trained model, and the selector keeps it. The model
+had not been hearing that voice. "Into Chaos" stays at 11 with every model,
+so its remaining failure has another cause.
+
+The model is one singer's, and nothing here says it helps anyone else. One
+singer is not one voice either: register, accent and articulation change from
+song to song, which may be why the gain is uneven. What transfers is the
+method — correct the drafts, then train on them — and `--second-model` takes
+any checkpoint the tools produce.
+
+### Both second opinions together, on fresh songs
+
+The two second opinions were then measured together, on 34 songs that took no
+part in training or in choosing either rule: "Survive" and "Confusing Revenge",
+13 songs each, and the eight songs of "Letter 45" that were timed by hand.
+Each song was drafted four ways — each model, with and without anchoring — and
+`--second-model` keeps the draft with fewer regions in silence, as before. The
+columns are named by the options that give them today:
+
+| re-placed (> 5 s) | `--quick` | `--quick --second-model` | default | `--second-model` |
+|---|---|---|---|---|
+| Survive | 111 | 93 | 54 | 52 |
+| Confusing Revenge | 110 | 102 | 28 | 14 |
+| Letter 45 | 49 | 39 | 46 | 30 |
+| **34 songs** | **270** | **234 (−13%)** | **128 (−53%)** | **96 (−64%)** |
+| already right, 34 songs | 528 | 549 | 543 | 580 |
+
+**Anchoring is worth far more here than on "Nothing New".** There it removed
+13% of re-placements; here 53%, close to the 56% of "95%", with rescues like
+"Stay Away" from 44 to 4, "Insane" from 25 to 1, "True Feeling" from 17 to 0
+and "Same Name" from 17 to 2. It is uneven by album all the same: on "Letter
+45" it gains almost nothing, 49 to 46, and that album's "already right" count
+falls from 143 to 122.
+
+**The two help on different songs, which is why the pair beats either.** On
+"Letter 45", where anchoring does little, the trained model does most of the
+work ("Pictured" from 6 to 1, "Wall Against My Back" from 12 to 7).
+"Headlong Rush" is rescued only by the trained model with anchoring, from 12
+to 0. Together they are the best of the four on every album; the one place
+"already right" falls is "Letter 45", by 4 regions (143 to 139).
+
+**One song is made worse: "Touch the Line", from 6 re-placed to 11, and from
+24 regions already right to 5 of 40.** Almost the whole song is "Can I go"
+and "Can I go on". The transcript heard those lines, the matcher paired them
+with the wrong repetitions, and the re-warp pulled eight lines 30 seconds late
+and moved most of the rest by one to five. The moved regions landed on
+singing — the wrong singing — so the anchored draft had fewer regions in
+silence, 1 against 5, and the rule kept it. It is "Megaphone" again: the
+silence count sees a line lost into silence, not a line lost onto another
+line.
+
+**Trusting only lines sung once does not fix it.** The obvious repair is to
+take control points only from lyrics lines that occur once in the song, so a
+repeated line can never be matched to the wrong repetition. On the same 34
+songs it threw most of the gain away: 271 re-placed with anchoring, no better
+than none, and 221 with both. "Touch the Line" itself got worse with
+`large-v3`, 14 re-placed. The repeated lines turn out to be where most of the
+useful evidence is — a chorus is what the transcript hears best — and the
+change was reverted.
+
+That is why anchoring became the default. On fresh songs it is the largest
+single gain the tool has, it made one song in 34 worse, and the only argument
+left for keeping it off was time: about two minutes a song on the CPU against
+45 seconds for one pass, and about four minutes with `--second-model` as
+well. `--quick` gives the one-pass draft.
+
+"Unspoken Feelings" stays at 29 re-placed of 43 every way. Neither model
+aligns it and neither transcript hears it: the shape of "Into Chaos".
+
 ### What to actually do
 
 The practical conclusion, and the thing a user needs rather than a rate:
 
-1. **Run the default.** On all three albums, most songs came out needing
-   nothing worse than a nudge.
+1. **Run the default.** It aligns, then anchors, in about two minutes a song.
+   On 34 fresh songs that removed 53% of the re-placement work of a single
+   pass. With a model trained on the singer, add `--second-model`: together
+   they removed 64%, in about four minutes a song. `--quick` gives the
+   single-pass draft in half the time.
 2. **Read the warning.** The tool now says when a draft shows the signatures
    above, and where. Do not judge by the first few lines; a cascade can begin
    two minutes in.
-3. **If warned, re-run with `--anchor`.** On one album it removed 56% of the
-   re-placement work and harmed nothing; on another it removed 16% and made one
-   song slightly worse. Compare the two drafts rather than trusting it.
-   It costs a second model pass, so roughly double the time.
-4. **If it is still wrong, stop.** "Into Chaos" and "Still In Debt" are the
-   shape of a song the tool cannot do: the transcript fails where the
-   alignment failed, and anchoring changes nothing. Time the song by hand
+3. **On a song built on one repeated phrase, compare with `--quick`.** That
+   is where anchoring can match the wrong repetition and make a draft worse
+   ("Touch the Line"), and the warning does not necessarily say so.
+4. **If it is still wrong, stop.** "Into Chaos" and "Unspoken Feelings" are
+   the shape of a song the tool cannot do: the transcript fails where the
+   alignment failed, and neither anchoring nor a trained model changes it.
+   "Still In Debt" was another example until the trained model rescued it.
+   Time such a song by hand
    rather than re-running with more options. The two worst songs in the
    corpus also carry its two highest collapsed-run counts, which is a hint
    about where to give up and not yet a rule — see below.
 
-Spelling out digits in the lyrics file before any of this is free and removes a
-known hazard.
+Spelling out digits in the lyrics file before any of this helps on average;
+see the caveat in [§ Digits are a hazard worth knowing
+about](#digits-are-a-hazard-worth-knowing-about).
 
 ### A note on reproducibility
 
@@ -1111,10 +1260,11 @@ Thirty-eight songs, one artist, one language, one production style, all from
 mechanism and the direction of every result here are solid within that; the
 percentages are not a forecast for anyone else's material, and the three
 albums demonstrate that they are not even a forecast for the next album by the
-same singer.
+same singer. The 34 fresh songs that decided the defaults are by the same
+singer too.
 
-`--anchor` has been measured on two of the three albums, but the selector's
-threshold —
+Anchoring has been measured on two of the three corpus albums and on the 34
+fresh songs, but the selector's threshold —
 simply "fewer regions in silence" — is the crudest rule that works. Nothing
 finer has been fitted, deliberately, given that two fitted thresholds have
 already broken on fresh data.
@@ -1158,10 +1308,22 @@ staggered entries give it no clean edge to find.
   a stronger signal than either fingerprint the finished file carries. It is
   still only reported in the debug timeline; it could be a warning on every
   run, raised before the SRT is even written.
-- **Skipping the second pass when it cannot help.** `--anchor` doubles the
-  runtime on every song, but the warning signals are available from the first
-  pass alone. Running the transcript pass only on songs that show a signature
-  would cost nothing on the roughly half of each album that comes out clean.
+- **Skipping the second pass when it cannot help.** Anchoring is now the
+  default and doubles the runtime on every song, but the warning signals are
+  available from the first pass alone. Running the transcript pass only on
+  songs that show a signature would save the time on the roughly half of each
+  album that comes out clean — if anchoring never helps a song that shows no
+  signature, which has not been checked.
+- **A better trained model, or a better choice between drafts.** The trained
+  model is useful only as a second opinion, and two things limit it. It is
+  trained on 78 songs, and tripling the data from the first run made it a
+  better second opinion, so more albums may help again. And the silence count
+  cannot see lines lost onto other singing ("Megaphone"), or prefer a draft
+  that is better but has more regions in silence ("Insane", 25 re-placed
+  against 17). Anchoring's own choice is fooled the same way by a song of
+  repeated lines ("Touch the Line"), and taking control points only from
+  lines sung once lost most of its gain; a matcher that can tell repetitions
+  apart is the open part.
 - **Adaptive caps.** `--max-duration` is one constant applied to a song whose
   lines vary in length. Deriving a per-song cap from the distribution of
   trimmed region lengths, or a per-line one from syllable count, would remove

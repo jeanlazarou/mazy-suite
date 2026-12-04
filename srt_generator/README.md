@@ -13,6 +13,9 @@ Part of the mazy_suite.
 - **Preferred path — forced alignment.** You provide the lyrics as a text
   file and the tool only decides *when* each line is sung, not *what* is
   sung. Far more robust on songs than transcription (stable-ts + whisper).
+- **A second opinion — anchoring.** The alignment is checked against a free
+  transcription of the same audio and re-warped onto the lines it recognises,
+  when that leaves fewer lines in silence. `--quick` skips it.
 - **Fallback — transcription.** Without a lyrics file, whisper transcribes
   freely. Words will be rough on songs; timings are still a usable draft.
 - **Full-mix mode.** With `--mix`, demucs (htdemucs) isolates the vocal stem
@@ -48,8 +51,9 @@ uv run srt_generator song.mp3 lyrics.txt -o song.srt --mix
 uv run srt_generator song.mp3 -o song.srt --mix
 ```
 
-Useful options: `--language fr`, `--model medium` (faster, less accurate),
-`--device cpu`, `--min-duration 0.3`, `--max-duration 8`.
+Useful options: `--quick` (one pass, half the time; see below),
+`--language fr`, `--model medium` (faster, less accurate), `--device cpu`,
+`--min-duration 0.3`, `--max-duration 8`.
 
 ## When a draft goes wrong
 
@@ -66,40 +70,97 @@ Wrote 40 entries to song.srt
 This draft has signs of a lost alignment:
   - entries 22-36 look collapsed: 15 regions packed into 3.7s around 2:22
   - 26 of 40 regions sit where nothing is sung: 1:30, 1:39, 1:59, 2:01, +22 more
-  Re-running with --anchor repairs some of these
+  Re-running with --second-model (a model trained on your own songs) repairs some of these; see docs/how-it-works.md
 ```
 
 Read it as *look here*, not as a verdict — a draft with no warning can still
-have lines a second or two out, and that is normal nudging work.
+have lines a second or two out, and that is normal nudging work. The last line
+suggests whatever the run did not try.
 
-## Rescuing a song the aligner lost (`--anchor`)
+## Anchoring, and `--quick`
 
-`--anchor` adds a second pass. The audio is also transcribed freely, the
-transcript is matched against your lyrics, and the lines it recognises become
-control points the alignment is re-warped onto — independent evidence of
-*when*, from a pass that is not bound to the lyrics. Both drafts are then
-compared, and the one leaving fewer regions in silence is kept, so a song the
-first pass got right is left alone.
+With a lyrics file, every run makes a second pass. The audio is also
+transcribed freely, the transcript is matched against your lyrics, and the
+lines it recognises become control points the alignment is re-warped onto —
+independent evidence of *when*, from a pass that is not bound to the lyrics.
+Both drafts are then compared, and the one leaving fewer regions in silence is
+kept, so a song the first pass got right is left alone.
+
+On 34 songs from three albums, it cut regions needing to be re-placed from
+scratch by 53% (270 → 128). Single songs went from 44 re-placed regions to 4,
+and from 25 to 1. It is uneven: on one of the three albums it gained almost
+nothing. And it made one song worse, a song built almost entirely on one
+repeated line: the transcript's lines were matched to the wrong repetitions.
+On a song like that, compare with a `--quick` draft.
+
+`--quick` skips the second pass, which halves the time (about 45 seconds a
+song on an M-series CPU, against about two minutes):
 
 ```sh
-uv run srt_generator vocals.wav lyrics.txt -o song.srt --anchor
+uv run srt_generator vocals.wav lyrics.txt -o song.srt --quick
 ```
 
-It is worth most on the songs that went worst. On a whole album where the
-first pass struggled, it cut regions needing to be re-placed from scratch by
-56% (218 → 95) and made no song worse; six songs improved, the seven that were
-already fine kept their original timings. The single worst song in the corpus
-went from 40 re-placed regions to 4.
-
-It is off by default because it runs the model twice, so expect roughly double
-the time — and because applying it unconditionally is a net loss on material
-the first pass already handles. Details, and the experiments that ruled out
-the simpler alternatives, in [docs/how-it-works.md](docs/how-it-works.md).
+Until 2026-11-29 anchoring was the opt-in `--anchor`; that option is gone.
+Details, and the experiments that ruled out the simpler alternatives, are in
+[docs/how-it-works.md](docs/how-it-works.md).
 
 Two things it cannot fix: a song the transcript cannot hear either (then there
 are no control points to work from), and numbers written as digits — `87` in
 the lyrics file is matched as digits but sung as *eighty-seven*. Spelling them
-out costs nothing and removes a measurable hazard.
+out helps on average, though it made one song worse; see
+[docs/how-it-works.md](docs/how-it-works.md).
+
+## A second model, trained on your voice (`--second-model`)
+
+`--second-model` makes a second draft with a whisper model fine-tuned on your
+own corrected songs, anchored like the first, and keeps whichever draft leaves
+fewer regions in silence — the rule anchoring uses. A tie keeps the `--model`
+draft.
+
+```sh
+uv run srt_generator vocals.wav lyrics.txt -o song.srt \
+    --second-model tmp/models/singer-v2.pt
+```
+
+On its own the trained model is no better than `large-v3`: it fails on
+different songs. That is what makes it a useful second opinion, and it helps
+on different songs from anchoring. On the same 34 songs, none of them used in
+training, it cut re-placed regions from 128 to 96 on top of anchoring — 64%
+fewer than a single `--quick` pass (270). It needs a lyrics file and doubles
+the time again, to about four minutes a song. With `--debug`, the draft that
+was not kept shows as its own lane.
+
+### Training the model
+
+The model file (3 GB) is not in git. It is made from your own corrected songs
+with the tools in `tools/train/`; [docs/training-plan.md](docs/training-plan.md)
+has the method and the measurements.
+
+1. One folder per album, with `<name>.wav` (a dry vocal stem) beside
+   `<name> - fixed.srt` (the SRT as corrected in player_editor).
+2. Write the lyrics files:
+   `uv run python tools/srt_to_lyrics.py <folder>/*" - fixed.srt" --strip-suffix " - fixed"`
+3. Check every album, and fix what is reported before training on it. A
+   misplaced region only skews a measurement, but in training data it teaches
+   the model something false:
+   ```sh
+   uv run python tools/audit_corpus.py <folder>
+   uv run python tools/train/stem_check.py <folder>...
+   ```
+4. Cut the songs into training windows, then train on the Mac's GPU (about 20
+   minutes and 22 GB for 78 songs; keep the laptop plugged in):
+   ```sh
+   uv run python tools/train/prepare.py <folder>... -o tmp/train/train.npz
+   uv run python tools/train/train.py tmp/train/train.npz -o tmp/models/singer.pt
+   ```
+5. Measure before trusting it, on albums kept out of training:
+   `tools/train/evaluate.py` drafts them with a model (single pass, or
+   anchored with `--anchor`), and
+   `tools/train/score.py` compares the drafts with the corrected SRTs.
+
+Numbers are spelled out for training as they are sung, and words sung
+differently from how they are written go in the `SUNG` table of
+`tools/train/prepare.py`.
 
 ## Seeing what happened (`--debug`)
 
