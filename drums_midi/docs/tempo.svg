@@ -1,0 +1,152 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="520" viewBox="0 0 880 520" role="img" aria-label="Beat This! places beats on 20 ms frames; the tool fits one tempo through them. A held beat starts a new run, written so the bars stay whole">
+<title>Beat This! places beats on 20 ms frames; the tool fits one tempo through them. A held beat starts a new run, written so the bars stay whole</title>
+<style>
+svg { --bg:#ffffff; --ink:#1f2328; --ink2:#59636e; --grid:#e7e7e7; --axis:#b8bfc6; --wave:#9aa4ae;
+      --kick:#257de0; --snare:#f47230; --toms:#00b894; --hihat:#f2a600; --cymbal:#ee7fac;
+      --hl:#f47230; --bad:#dc3c3d; }
+@media (prefers-color-scheme: dark) {
+  svg { --bg:#0d1117; --ink:#e6edf3; --ink2:#9198a1; --grid:#21262d; --axis:#3d444d; --wave:#6e7681;
+        --kick:#338ced; --snare:#e76624; --toms:#00a888; --hihat:#d28e05; --cymbal:#e24d8b;
+        --hl:#e76624; --bad:#dc3c3d; }
+}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+text { font-family: system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 12px; fill: var(--ink); }
+.title { font-size: 15px; font-weight: 600; }
+.sub { fill: var(--ink2); }
+.small { font-size: 11px; fill: var(--ink2); }
+.num { font-variant-numeric: tabular-nums; }
+@keyframes k0{0.00%{opacity:0} 1.43%{opacity:0} 2.50%{opacity:1} 96.43%{opacity:1} 97.86%{opacity:0} 100.00%{opacity:0}}.k0{animation:k0 28.0s linear infinite}
+@keyframes k1{0.00%{opacity:0} 1.79%{opacity:0} 2.86%{opacity:1} 96.43%{opacity:1} 97.86%{opacity:0} 100.00%{opacity:0}}.k1{animation:k1 28.0s linear infinite}
+@keyframes k2{0.00%{opacity:0} 2.32%{opacity:0} 3.39%{opacity:1} 96.43%{opacity:1} 97.86%{opacity:0} 100.00%{opacity:0}}.k2{animation:k2 28.0s linear infinite}
+@keyframes k3{0.00%{opacity:0} 2.68%{opacity:0} 3.75%{opacity:1} 96.43%{opacity:1} 97.86%{opacity:0} 100.00%{opacity:0}}.k3{animation:k3 28.0s linear infinite}
+@keyframes k4{0.00%{opacity:0} 3.21%{opacity:0} 4.29%{opacity:1} 96.43%{opacity:1} 97.86%{opacity:0} 100.00%{opacity:0}}.k4{animation:k4 28.0s linear infinite}
+@keyframes k5{0.00%{opacity:0} 3.57%{opacity:0} 4.64%{opacity:1} 96.43%{opacity:1} 97.86%{opacity:0} 100.00%{opacity:0}}.k5{animation:k5 28.0s linear infinite}
+@keyframes k6{0.00%{opacity:0} 3.93%{opacity:0} 5.00%{opacity:1} 96.43%{opacity:1} 97.86%{opacity:0} 100.00%{opacity:0}}.k6{animation:k6 28.0s linear infinite}
+@keyframes k7{0.00%{opacity:0} 4.46%{opacity:0} 5.54%{opacity:1} 96.43%{opacity:1} 97.86%{opacity:0} 100.00%{opacity:0}}.k7{animation:k7 28.0s linear infinite}
+@keyframes k8{0.00%{opacity:0} 4.82%{opacity:0} 5.89%{opacity:1} 96.43%{opacity:1} 97.86%{opacity:0} 100.00%{opacity:0}}.k8{animation:k8 28.0s linear infinite}
+@keyframes k9{0.00%{opacity:0} 5.36%{opacity:0} 6.43%{opacity:1} 96.43%{opacity:1} 97.86%{opacity:0} 100.00%{opacity:0}}.k9{animation:k9 28.0s linear infinite}
+@keyframes k10{0.00%{opacity:0} 5.71%{opacity:0} 6.79%{opacity:1} 96.43%{opacity:1} 97.86%{opacity:0} 100.00%{opacity:0}}.k10{animation:k10 28.0s linear infinite}
+@keyframes k11{0.00%{opacity:0} 6.07%{opacity:0} 7.14%{opacity:1} 96.43%{opacity:1} 97.86%{opacity:0} 100.00%{opacity:0}}.k11{animation:k11 28.0s linear infinite}
+@keyframes k12{0.00%{opacity:0} 6.61%{opacity:0} 7.68%{opacity:1} 96.43%{opacity:1} 97.86%{opacity:0} 100.00%{opacity:0}}.k12{animation:k12 28.0s linear infinite}
+@keyframes k13{0.00%{opacity:0} 6.96%{opacity:0} 8.04%{opacity:1} 96.43%{opacity:1} 97.86%{opacity:0} 100.00%{opacity:0}}.k13{animation:k13 28.0s linear infinite}
+@keyframes k14{0.00%{opacity:0} 7.50%{opacity:0} 8.57%{opacity:1} 96.43%{opacity:1} 97.86%{opacity:0} 100.00%{opacity:0}}.k14{animation:k14 28.0s linear infinite}
+@keyframes k15{0.00%{opacity:0} 7.86%{opacity:0} 8.93%{opacity:1} 96.43%{opacity:1} 97.86%{opacity:0} 100.00%{opacity:0}}.k15{animation:k15 28.0s linear infinite}
+@keyframes k16{0.00%{opacity:0} 8.21%{opacity:0} 9.29%{opacity:1} 96.43%{opacity:1} 97.86%{opacity:0} 100.00%{opacity:0}}.k16{animation:k16 28.0s linear infinite}
+@keyframes k17{0.00%{opacity:0} 8.75%{opacity:0} 9.82%{opacity:1} 96.43%{opacity:1} 97.86%{opacity:0} 100.00%{opacity:0}}.k17{animation:k17 28.0s linear infinite}
+@keyframes k18{0.00%{opacity:0} 9.11%{opacity:0} 10.18%{opacity:1} 96.43%{opacity:1} 97.86%{opacity:0} 100.00%{opacity:0}}.k18{animation:k18 28.0s linear infinite}
+@keyframes k19{0.00%{opacity:0} 9.64%{opacity:0} 10.71%{opacity:1} 96.43%{opacity:1} 97.86%{opacity:0} 100.00%{opacity:0}}.k19{animation:k19 28.0s linear infinite}
+@keyframes k20{0.00%{opacity:0} 10.00%{opacity:0} 11.07%{opacity:1} 96.43%{opacity:1} 97.86%{opacity:0} 100.00%{opacity:0}}.k20{animation:k20 28.0s linear infinite}
+@keyframes k21{0.00%{opacity:0} 10.36%{opacity:0} 11.43%{opacity:1} 96.43%{opacity:1} 97.86%{opacity:0} 100.00%{opacity:0}}.k21{animation:k21 28.0s linear infinite}
+@keyframes k22{0.00%{opacity:0} 10.89%{opacity:0} 11.96%{opacity:1} 96.43%{opacity:1} 97.86%{opacity:0} 100.00%{opacity:0}}.k22{animation:k22 28.0s linear infinite}
+@keyframes k23{0.00%{opacity:0} 11.25%{opacity:0} 12.32%{opacity:1} 96.43%{opacity:1} 97.86%{opacity:0} 100.00%{opacity:0}}.k23{animation:k23 28.0s linear infinite}
+@keyframes k24{0.00%{opacity:0} 11.79%{opacity:0} 12.86%{opacity:1} 96.43%{opacity:1} 97.86%{opacity:0} 100.00%{opacity:0}}.k24{animation:k24 28.0s linear infinite}
+@keyframes k25{0.00%{opacity:0} 12.14%{opacity:0} 13.21%{opacity:1} 96.43%{opacity:1} 97.86%{opacity:0} 100.00%{opacity:0}}.k25{animation:k25 28.0s linear infinite}
+@keyframes k26{0.00%{opacity:0} 12.50%{opacity:0} 13.57%{opacity:1} 96.43%{opacity:1} 97.86%{opacity:0} 100.00%{opacity:0}}.k26{animation:k26 28.0s linear infinite}
+@keyframes k27{0.00%{opacity:0} 13.04%{opacity:0} 14.11%{opacity:1} 96.43%{opacity:1} 97.86%{opacity:0} 100.00%{opacity:0}}.k27{animation:k27 28.0s linear infinite}
+@keyframes k28{0.00%{opacity:0} 13.39%{opacity:0} 14.46%{opacity:1} 96.43%{opacity:1} 97.86%{opacity:0} 100.00%{opacity:0}}.k28{animation:k28 28.0s linear infinite}
+@keyframes k29{0.00%{opacity:0} 13.93%{opacity:0} 15.00%{opacity:1} 96.43%{opacity:1} 97.86%{opacity:0} 100.00%{opacity:0}}.k29{animation:k29 28.0s linear infinite}
+@keyframes k30{0.00%{opacity:0} 14.29%{opacity:0} 15.36%{opacity:1} 96.43%{opacity:1} 97.86%{opacity:0} 100.00%{opacity:0}}.k30{animation:k30 28.0s linear infinite}
+@keyframes k31{0.00%{opacity:0} 14.64%{opacity:0} 15.71%{opacity:1} 96.43%{opacity:1} 97.86%{opacity:0} 100.00%{opacity:0}}.k31{animation:k31 28.0s linear infinite}
+@keyframes k32{0.00%{stroke-dashoffset:740} 16.43%{stroke-dashoffset:740} 20.71%{stroke-dashoffset:0} 96.43%{stroke-dashoffset:0;opacity:1} 97.86%{opacity:0} 100.00%{opacity:0}}.k32{animation:k32 28.0s linear infinite}
+@keyframes k33{0.00%{opacity:0} 20.71%{opacity:0} 21.79%{opacity:1} 96.43%{opacity:1} 97.86%{opacity:0} 100.00%{opacity:0}}.k33{animation:k33 28.0s linear infinite}
+@keyframes k34{0.00%{opacity:0} 30.18%{opacity:0} 31.25%{opacity:1} 96.43%{opacity:1} 97.86%{opacity:0} 100.00%{opacity:0}}.k34{animation:k34 28.0s linear infinite}
+@keyframes k35{0.00%{opacity:0} 30.89%{opacity:0} 31.96%{opacity:1} 96.43%{opacity:1} 97.86%{opacity:0} 100.00%{opacity:0}}.k35{animation:k35 28.0s linear infinite}
+@keyframes k36{0.00%{opacity:0} 31.61%{opacity:0} 32.68%{opacity:1} 96.43%{opacity:1} 97.86%{opacity:0} 100.00%{opacity:0}}.k36{animation:k36 28.0s linear infinite}
+@keyframes k37{0.00%{opacity:0} 32.14%{opacity:0} 33.21%{opacity:1} 96.43%{opacity:1} 97.86%{opacity:0} 100.00%{opacity:0}}.k37{animation:k37 28.0s linear infinite}
+@keyframes k38{0.00%{opacity:0} 32.86%{opacity:0} 33.93%{opacity:1} 96.43%{opacity:1} 97.86%{opacity:0} 100.00%{opacity:0}}.k38{animation:k38 28.0s linear infinite}
+@keyframes k39{0.00%{opacity:0} 33.57%{opacity:0} 34.64%{opacity:1} 96.43%{opacity:1} 97.86%{opacity:0} 100.00%{opacity:0}}.k39{animation:k39 28.0s linear infinite}
+@keyframes k40{0.00%{opacity:0} 34.46%{opacity:0} 35.54%{opacity:1} 96.43%{opacity:1} 97.86%{opacity:0} 100.00%{opacity:0}}.k40{animation:k40 28.0s linear infinite}
+@keyframes k41{0.00%{opacity:0} 35.18%{opacity:0} 36.25%{opacity:1} 96.43%{opacity:1} 97.86%{opacity:0} 100.00%{opacity:0}}.k41{animation:k41 28.0s linear infinite}
+@keyframes k42{0.00%{opacity:0} 35.89%{opacity:0} 36.96%{opacity:1} 96.43%{opacity:1} 97.86%{opacity:0} 100.00%{opacity:0}}.k42{animation:k42 28.0s linear infinite}
+@keyframes k43{0.00%{opacity:0} 36.61%{opacity:0} 37.68%{opacity:1} 96.43%{opacity:1} 97.86%{opacity:0} 100.00%{opacity:0}}.k43{animation:k43 28.0s linear infinite}
+@keyframes k44{0.00%{opacity:0} 38.57%{opacity:0} 39.64%{opacity:1} 96.43%{opacity:1} 97.86%{opacity:0} 100.00%{opacity:0}}.k44{animation:k44 28.0s linear infinite}
+@keyframes k45{0.00%{opacity:0} 50.00%{opacity:0} 51.07%{opacity:1} 96.43%{opacity:1} 97.86%{opacity:0} 100.00%{opacity:0}}.k45{animation:k45 28.0s linear infinite}
+@keyframes k46{0.00%{opacity:0} 41.43%{opacity:0} 42.50%{opacity:1} 96.43%{opacity:1} 97.86%{opacity:0} 100.00%{opacity:0}}.k46{animation:k46 28.0s linear infinite}
+@keyframes k47{0.00%{opacity:0} 42.86%{opacity:0} 43.93%{opacity:1} 96.43%{opacity:1} 97.86%{opacity:0} 100.00%{opacity:0}}.k47{animation:k47 28.0s linear infinite}
+@keyframes k48{0.00%{opacity:0} 44.29%{opacity:0} 45.36%{opacity:1} 96.43%{opacity:1} 97.86%{opacity:0} 100.00%{opacity:0}}.k48{animation:k48 28.0s linear infinite}</style>
+<rect x="0.5" y="0.5" width="879" height="519" rx="10" fill="var(--bg)" stroke="var(--axis)" stroke-opacity="0.5"/>
+<text x="20.0" y="32.0" text-anchor="start" class="title">One tempo from beats on 20 ms frames</text>
+<text x="20.0" y="52.0" text-anchor="start" class="sub">Beat This! places every beat on a 20 ms frame, so the gap between two beats reads 480, 500 or 520 ms.</text>
+<line x1="120" x2="860" y1="155.0" y2="155.0" stroke="var(--grid)"/>
+<text x="110.0" y="159.0" text-anchor="end" class="small num">480 ms</text>
+<line x1="120" x2="860" y1="130.0" y2="130.0" stroke="var(--grid)"/>
+<text x="110.0" y="134.0" text-anchor="end" class="small num">500 ms</text>
+<line x1="120" x2="860" y1="105.0" y2="105.0" stroke="var(--grid)"/>
+<text x="110.0" y="109.0" text-anchor="end" class="small num">520 ms</text>
+<circle class="k0" cx="131.6" cy="155.0" r="5" fill="var(--ink2)" stroke="var(--bg)" stroke-width="2"/>
+<circle class="k1" cx="154.7" cy="130.0" r="5" fill="var(--ink2)" stroke="var(--bg)" stroke-width="2"/>
+<circle class="k2" cx="177.8" cy="130.0" r="5" fill="var(--ink2)" stroke="var(--bg)" stroke-width="2"/>
+<circle class="k3" cx="200.9" cy="130.0" r="5" fill="var(--ink2)" stroke="var(--bg)" stroke-width="2"/>
+<circle class="k4" cx="224.1" cy="130.0" r="5" fill="var(--ink2)" stroke="var(--bg)" stroke-width="2"/>
+<circle class="k5" cx="247.2" cy="130.0" r="5" fill="var(--ink2)" stroke="var(--bg)" stroke-width="2"/>
+<circle class="k6" cx="270.3" cy="105.0" r="5" fill="var(--ink2)" stroke="var(--bg)" stroke-width="2"/>
+<circle class="k7" cx="293.4" cy="130.0" r="5" fill="var(--ink2)" stroke="var(--bg)" stroke-width="2"/>
+<circle class="k8" cx="316.6" cy="130.0" r="5" fill="var(--ink2)" stroke="var(--bg)" stroke-width="2"/>
+<circle class="k9" cx="339.7" cy="155.0" r="5" fill="var(--ink2)" stroke="var(--bg)" stroke-width="2"/>
+<circle class="k10" cx="362.8" cy="130.0" r="5" fill="var(--ink2)" stroke="var(--bg)" stroke-width="2"/>
+<circle class="k11" cx="385.9" cy="130.0" r="5" fill="var(--ink2)" stroke="var(--bg)" stroke-width="2"/>
+<circle class="k12" cx="409.1" cy="105.0" r="5" fill="var(--ink2)" stroke="var(--bg)" stroke-width="2"/>
+<circle class="k13" cx="432.2" cy="130.0" r="5" fill="var(--ink2)" stroke="var(--bg)" stroke-width="2"/>
+<circle class="k14" cx="455.3" cy="155.0" r="5" fill="var(--ink2)" stroke="var(--bg)" stroke-width="2"/>
+<circle class="k15" cx="478.4" cy="130.0" r="5" fill="var(--ink2)" stroke="var(--bg)" stroke-width="2"/>
+<circle class="k16" cx="501.6" cy="130.0" r="5" fill="var(--ink2)" stroke="var(--bg)" stroke-width="2"/>
+<circle class="k17" cx="524.7" cy="130.0" r="5" fill="var(--ink2)" stroke="var(--bg)" stroke-width="2"/>
+<circle class="k18" cx="547.8" cy="130.0" r="5" fill="var(--ink2)" stroke="var(--bg)" stroke-width="2"/>
+<circle class="k19" cx="570.9" cy="130.0" r="5" fill="var(--ink2)" stroke="var(--bg)" stroke-width="2"/>
+<circle class="k20" cx="594.1" cy="130.0" r="5" fill="var(--ink2)" stroke="var(--bg)" stroke-width="2"/>
+<circle class="k21" cx="617.2" cy="130.0" r="5" fill="var(--ink2)" stroke="var(--bg)" stroke-width="2"/>
+<circle class="k22" cx="640.3" cy="130.0" r="5" fill="var(--ink2)" stroke="var(--bg)" stroke-width="2"/>
+<circle class="k23" cx="663.4" cy="130.0" r="5" fill="var(--ink2)" stroke="var(--bg)" stroke-width="2"/>
+<circle class="k24" cx="686.6" cy="130.0" r="5" fill="var(--ink2)" stroke="var(--bg)" stroke-width="2"/>
+<circle class="k25" cx="709.7" cy="130.0" r="5" fill="var(--ink2)" stroke="var(--bg)" stroke-width="2"/>
+<circle class="k26" cx="732.8" cy="105.0" r="5" fill="var(--ink2)" stroke="var(--bg)" stroke-width="2"/>
+<circle class="k27" cx="755.9" cy="130.0" r="5" fill="var(--ink2)" stroke="var(--bg)" stroke-width="2"/>
+<circle class="k28" cx="779.1" cy="130.0" r="5" fill="var(--ink2)" stroke="var(--bg)" stroke-width="2"/>
+<circle class="k29" cx="802.2" cy="130.0" r="5" fill="var(--ink2)" stroke="var(--bg)" stroke-width="2"/>
+<circle class="k30" cx="825.3" cy="130.0" r="5" fill="var(--ink2)" stroke="var(--bg)" stroke-width="2"/>
+<circle class="k31" cx="848.4" cy="155.0" r="5" fill="var(--ink2)" stroke="var(--bg)" stroke-width="2"/>
+<text x="120.0" y="200.0" text-anchor="start" class="small">the first 32 beats of the song, one dot each</text>
+<line class="k32" x1="120" x2="860" y1="131.3" y2="131.3" stroke="var(--ink)" stroke-width="2" stroke-dasharray="740"/>
+<g class="k33"><text x="860.0" y="200.0" text-anchor="end" font-weight="600">fitted through the 179 beats of the first run: 499.0 ms = 120.2 BPM</text></g>
+<line x1="20" x2="860" y1="232" y2="232" stroke="var(--grid)"/>
+<text x="20.0" y="264.0" text-anchor="start" class="title">A held beat at 1:28.8</text>
+<text x="20.0" y="284.0" text-anchor="start" class="sub">When the beat moves for good, a new run starts. The gap is written as whole beats, so the bars stay whole.</text>
+<text x="20.0" y="334.0" text-anchor="start" class="sub">Beat This!</text>
+<text x="20.0" y="424.0" text-anchor="start" class="sub">MIDI grid</text>
+<line class="k34" x1="140.5" x2="140.5" y1="320" y2="340" stroke="var(--ink2)" stroke-width="2" stroke-linecap="round"/>
+<line class="k35" x1="210.3" x2="210.3" y1="320" y2="340" stroke="var(--ink2)" stroke-width="2" stroke-linecap="round"/>
+<line class="k36" x1="280.1" x2="280.1" y1="320" y2="340" stroke="var(--ink2)" stroke-width="2" stroke-linecap="round"/>
+<line class="k37" x1="350.0" x2="350.0" y1="320" y2="340" stroke="var(--ink2)" stroke-width="2" stroke-linecap="round"/>
+<line class="k38" x1="419.8" x2="419.8" y1="320" y2="340" stroke="var(--ink2)" stroke-width="2" stroke-linecap="round"/>
+<line class="k39" x1="489.6" x2="489.6" y1="320" y2="340" stroke="var(--ink2)" stroke-width="2" stroke-linecap="round"/>
+<line class="k40" x1="590.1" x2="590.1" y1="320" y2="340" stroke="var(--ink2)" stroke-width="2" stroke-linecap="round"/>
+<line class="k41" x1="659.9" x2="659.9" y1="320" y2="340" stroke="var(--ink2)" stroke-width="2" stroke-linecap="round"/>
+<line class="k42" x1="729.7" x2="729.7" y1="320" y2="340" stroke="var(--ink2)" stroke-width="2" stroke-linecap="round"/>
+<line class="k43" x1="799.5" x2="799.5" y1="320" y2="340" stroke="var(--ink2)" stroke-width="2" stroke-linecap="round"/>
+<g class="k35"><text x="175.4" y="314.0" text-anchor="middle" class="small num">0.50</text></g>
+<g class="k36"><text x="245.2" y="314.0" text-anchor="middle" class="small num">0.50</text></g>
+<g class="k37"><text x="315.1" y="314.0" text-anchor="middle" class="small num">0.50</text></g>
+<g class="k38"><text x="384.9" y="314.0" text-anchor="middle" class="small num">0.50</text></g>
+<g class="k39"><text x="454.7" y="314.0" text-anchor="middle" class="small num">0.50</text></g>
+<g class="k40"><text x="539.8" y="314.0" text-anchor="middle" class="small num" font-weight="600">0.72</text></g>
+<rect class="k44" x="492.6" y="346" width="94.5" height="4" rx="2" fill="var(--hl)"/>
+<g class="k44"><text x="539.8" y="366.0" text-anchor="middle" class="small">held: 0.72 s</text></g>
+<g class="k41"><text x="625.0" y="314.0" text-anchor="middle" class="small num">0.50</text></g>
+<g class="k42"><text x="694.8" y="314.0" text-anchor="middle" class="small num">0.50</text></g>
+<g class="k43"><text x="764.6" y="314.0" text-anchor="middle" class="small num">0.50</text></g>
+<g class="k45"><line x1="346.8" x2="346.8" y1="376" y2="442" stroke="var(--axis)" stroke-width="1.6"/><text x="350.8" y="454.0" text-anchor="start" class="small">bar 45</text></g>
+<g class="k45"><line x1="593.3" x2="593.3" y1="376" y2="442" stroke="var(--axis)" stroke-width="1.6"/><text x="597.3" y="454.0" text-anchor="start" class="small">bar 46</text></g>
+<circle class="k46" cx="137.8" cy="420" r="5.5" fill="var(--ink)" stroke="var(--bg)" stroke-width="2"/>
+<circle class="k46" cx="207.5" cy="420" r="5.5" fill="var(--ink)" stroke="var(--bg)" stroke-width="2"/>
+<circle class="k46" cx="277.2" cy="420" r="5.5" fill="var(--ink)" stroke="var(--bg)" stroke-width="2"/>
+<circle class="k46" cx="346.8" cy="420" r="5.5" fill="var(--ink)" stroke="var(--bg)" stroke-width="2"/>
+<circle class="k46" cx="416.5" cy="420" r="5.5" fill="var(--ink)" stroke="var(--bg)" stroke-width="2"/>
+<circle class="k46" cx="486.2" cy="420" r="5.5" fill="var(--ink)" stroke="var(--bg)" stroke-width="2"/>
+<circle class="k47" cx="539.7" cy="420" r="5.5" fill="var(--bg)" stroke="var(--hl)" stroke-width="2.5"/>
+<circle class="k46" cx="593.3" cy="420" r="5.5" fill="var(--ink)" stroke="var(--bg)" stroke-width="2"/>
+<circle class="k46" cx="663.1" cy="420" r="5.5" fill="var(--ink)" stroke="var(--bg)" stroke-width="2"/>
+<circle class="k46" cx="732.9" cy="420" r="5.5" fill="var(--ink)" stroke="var(--bg)" stroke-width="2"/>
+<circle class="k46" cx="802.7" cy="420" r="5.5" fill="var(--ink)" stroke="var(--bg)" stroke-width="2"/>
+<g class="k48"><text x="120.0" y="486.0" text-anchor="start" class="sub">On the two fitted lines the gap is 1.53 beats: written as 2 shorter beats (ringed), the downbeats stay 4 beats apart.</text></g>
+<g class="k45"><text x="120.0" y="504.0" text-anchor="start" class="sub">In a DAW that imports the tempo map, the bar lines fall where the song’s bars start, before and after.</text></g>
+</svg>

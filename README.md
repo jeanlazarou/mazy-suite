@@ -38,6 +38,7 @@ player, loaded with the demo album.
 |---|---|
 | [cover_ed](cover_ed/) | Desktop app (Tauri + React) to edit audio file metadata: title, authors, album, track number, artwork |
 | [srt_generator](srt_generator/) | Python CLI that drafts an SRT lyrics file from a song (Demucs vocal separation + forced alignment), to be finished in player_editor |
+| [drums_midi](drums_midi/) | Python CLI that turns a song into a MIDI file of its drum part (Demucs drum separation + ADTOF transcription + Beat This! beat tracking), with a tempo map that follows the song |
 | [music_cache_updater](music_cache_updater/) | Python CLI that maintains the JSON metadata cache (id, duration, last modified) the player uses to start fast |
 | [mp3-playlist-manager](mp3-playlist-manager/) | Python CLI that writes the playlist JSON metadata into the MP3 files themselves — titles, authors, and embedded cover art |
 | [song_finder](song_finder/) | Python TUI + CLI that finds a song by any name it answers to — song title, original collaboration file, author, kompoz id or lyrics — then copies the results out, renamed to the song title |
@@ -104,7 +105,7 @@ pnpm install
 pnpm dev
 
 # Python tools
-cd srt_generator   # or music_cache_updater
+cd srt_generator   # or drums_midi, music_cache_updater
 uv sync
 uv run srt_generator --help
 

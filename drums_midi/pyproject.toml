@@ -1,0 +1,43 @@
+[project]
+name = "drums-midi"
+# single source of truth: src/drums_midi/__init__.py (see tool.hatch.version)
+dynamic = ["version"]
+description = "Turn a song into a MIDI file of its drum part, with a tempo map that follows the song"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "demucs>=4.0.1",
+    # torch 2.6 changed torch.load defaults in a way that breaks demucs 4.0.1
+    # model loading; relax once demucs ships a release compatible with it.
+    "torch>=2.4,<2.6",
+    "torchaudio>=2.4,<2.6",
+    "beat-this>=1.1",
+    # not on PyPI and without a license file: installed from GitHub, never
+    # copied into this repo, pinned to the commit that was reviewed
+    "adtof-pytorch @ git+https://github.com/xavriley/ADTOF-pytorch@85c192e78f716ea0b111cc8a5ee4a8f6a3a4f8a9",
+    "librosa>=0.10",
+    "mido>=1.3",
+    "soundfile>=0.12",
+    # not direct dependencies: keep the resolver off ancient versions that
+    # cannot build on Python 3.12
+    "numba>=0.60",
+    "numpy>=1.26",
+]
+
+[project.scripts]
+drums_midi = "drums_midi.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.version]
+path = "src/drums_midi/__init__.py"
+
+[tool.hatch.metadata]
+allow-direct-references = true
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/drums_midi"]

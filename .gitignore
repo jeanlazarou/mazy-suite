@@ -40,6 +40,8 @@ lyrics.md
 *.flac
 *.m4a
 *.ogg
+*.mid
+*.midi
 *.aif
 *.aiff
 *.srt
