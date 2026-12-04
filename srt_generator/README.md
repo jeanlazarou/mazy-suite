@@ -127,8 +127,9 @@ still breaks some songs `large-v3` gets right. That is what makes it a useful
 second opinion, and it helps on different songs from anchoring. On the same
 34 songs, none of them used in training, `singer-v3` cut re-placed regions
 from 128 to 91 on top of anchoring — 66% fewer than a single `--quick` pass
-(270). It needs a lyrics file and doubles the time again, to about four
-minutes a song. With `--debug`, the draft that was not kept shows as its own
+(270); `singer-v2` gave 96, a difference that is chance from one training
+run to the next. It needs a lyrics file and doubles the time again, to about
+four minutes a song. With `--debug`, the draft that was not kept shows as its own
 lane.
 
 ### Training the model

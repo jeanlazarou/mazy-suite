@@ -429,18 +429,17 @@ default:
 
 **`singer-v3` is kept, by the rule set on 2026-11-29.**
 `--second-model` with it leaves 91 re-placed regions against 96 with
-`singer-v2`, and no clean song goes above 5.
+`singer-v2`, and no clean song goes above 5. The two checks below show that
+a difference this small between two trained models is chance.
 
-**The gain is all on "Letter 45", whose other five songs are now in
-training.** On the two albums the model has never heard, the better of the
-two drafts is exactly where it was, 52 and 14. On a new album, expect what
-`singer-v2` gave; the gain comes once a few of its songs are corrected and
-trained on.
+The gain is all on "Letter 45", whose other five songs are now in training.
+On the two albums the model has never heard, the better of the two drafts is
+exactly where it was, 52 and 14.
 
-**Alone, the model is now better than today's: 97 re-placed against 128,
-where `singer-v2` had 164.** It still breaks clean songs on its own ("Same
-Name" 2 → 10, "Paint Your Smile" 2 → 6), and the silence count keeps today's
-draft on both. So it stays the second model.
+Alone, it scores better than today's model here, 97 re-placed against 128
+(`singer-v2`: 164), but it still breaks clean songs on its own ("Same Name" 2
+→ 10, "Paint Your Smile" 2 → 6), and the silence count keeps today's draft on
+both. So it stays the second model.
 
 **"Touch the Line" is lost on a tie.** `singer-v3`'s anchored draft has 0
 re-placed regions, today's has 11, and both leave 1 region in silence, so the
@@ -465,9 +464,56 @@ kept. It makes one bad song worse: "Into Chaos", 11 → 28, where the trained
 draft's lost lines sit on other singing again.
 
 "Bride" goes from 5 re-placed regions to 0 with `singer-v3` (4 with
-`singer-v2`). It shares ten lines with "Ashes of a Dream", now in training, so
-this cannot be told apart from memorised lyrics. Without "Bride" the pair
-still gains on the test set, 298 → 284.
+`singer-v2`). The four lines it rescues are "Ashes" and "Ashes of a dream",
+the words of "Ashes of a Dream", now in training; see the first check below.
+
+### Two checks of run 3, 2026-12-04
+
+**One song fewer.** `singer-v3` was trained again without "Ashes of a Dream"
+(108 songs, same settings) and the test set drafted with it:
+
+| re-placed (> 5 s) | singer-v2 | singer-v3 | singer-v3 without "Ashes of a Dream" |
+|---|---|---|---|
+| alone, all 38 | 376 | 382 | 371 |
+| better of today's and it, all 38 | 303 | 289 | 266 |
+
+The two v3 models differ by one song of 109, and 18 of the 38 test songs
+change between them: "Feelings for Sale" 27 → 6, "No Love Guarantee" 8 → 36,
+"Mike on the Floor" 3 → 12, "Glass Door" 18 → 9. The model trained on one
+song fewer gives the best pair of the three. **So the gaps between
+`singer-v2`, `singer-v3` and this model are chance from one training run to
+the next, on the test set and on the 34 check songs alike.** Telling two
+training sets apart would take several runs of each.
+
+"Bride", lines 33–36, are 35 s out again without "Ashes of a Dream", as with
+`large-v3`, `singer-v1` and `singer-v2`; only the model trained on that song
+places them. The shared lyrics are the likely cause, but with half the songs
+moving between two runs, one pair of runs does not prove it. In "Ashes of a
+Dream" itself the same lines are right with all three models, `large-v3`
+included: those words are hard only in the audio of "Bride".
+
+**The training songs.** Two albums `singer-v3` was trained on, drafted in a
+single pass:
+
+| re-placed (> 5 s) | today's model | singer-v3 | better of the two |
+|---|---|---|---|
+| Office Cleaner | 91 | 101 | 55 |
+| Do U Hear Me | 189 | 193 | 139 |
+| **both, 26 songs** | **280** | **294** | **194 (−31%)** |
+| already right, both | 301 | 279 | 333 |
+
+**On the songs it was trained on, `singer-v3` alone is worse than today's
+model**, and it breaks some of them: "First Year" 1 → 28, "Strange World" 6 →
+36. The likely reason, not measured: training teaches the model to write a
+window's text and line times, while the aligner reads its timings from a few
+attention heads chosen for `large-v3`, which training changes without
+teaching them anything about timing. What it brings is a different
+set of failures, and the silence count picks between the two drafts: −31%
+here, as on songs it never heard.
+
+**Result:** a trained model helps as a second opinion, and any of the three
+helps about as much. More training data is not, on this evidence, where a
+gain will come from.
 
 ## Risks
 
