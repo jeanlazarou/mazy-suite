@@ -119,16 +119,17 @@ draft.
 
 ```sh
 uv run srt_generator vocals.wav lyrics.txt -o song.srt \
-    --second-model tmp/models/singer-v2.pt
+    --second-model tmp/models/singer-v3.pt
 ```
 
-On its own the trained model is no better than `large-v3`: it fails on
-different songs. That is what makes it a useful second opinion, and it helps
-on different songs from anchoring. On the same 34 songs, none of them used in
-training, it cut re-placed regions from 128 to 96 on top of anchoring — 64%
-fewer than a single `--quick` pass (270). It needs a lyrics file and doubles
-the time again, to about four minutes a song. With `--debug`, the draft that
-was not kept shows as its own lane.
+The trained model fails on different songs from `large-v3`, and on its own it
+still breaks some songs `large-v3` gets right. That is what makes it a useful
+second opinion, and it helps on different songs from anchoring. On the same
+34 songs, none of them used in training, `singer-v3` cut re-placed regions
+from 128 to 91 on top of anchoring — 66% fewer than a single `--quick` pass
+(270). It needs a lyrics file and doubles the time again, to about four
+minutes a song. With `--debug`, the draft that was not kept shows as its own
+lane.
 
 ### Training the model
 
@@ -137,7 +138,10 @@ with the tools in `tools/train/`; [docs/training-plan.md](docs/training-plan.md)
 has the method and the measurements.
 
 1. One folder per album, with `<name>.wav` (a dry vocal stem) beside
-   `<name> - fixed.srt` (the SRT as corrected in player_editor).
+   `<name> - fixed.srt` (the SRT as corrected in player_editor). The stem
+   must start where the published song starts: a sync signal cut from the
+   song but not from the stem shifts every line, which `stem_check.py`
+   reports as one constant offset.
 2. Write the lyrics files:
    `uv run python tools/srt_to_lyrics.py <folder>/*" - fixed.srt" --strip-suffix " - fixed"`
 3. Check every album, and fix what is reported before training on it. A
@@ -147,8 +151,8 @@ has the method and the measurements.
    uv run python tools/audit_corpus.py <folder>
    uv run python tools/train/stem_check.py <folder>...
    ```
-4. Cut the songs into training windows, then train on the Mac's GPU (about 20
-   minutes and 22 GB for 78 songs; keep the laptop plugged in):
+4. Cut the songs into training windows, then train on the Mac's GPU (about 25
+   minutes and 22 GB for 109 songs; keep the laptop plugged in):
    ```sh
    uv run python tools/train/prepare.py <folder>... -o tmp/train/train.npz
    uv run python tools/train/train.py tmp/train/train.npz -o tmp/models/singer.pt

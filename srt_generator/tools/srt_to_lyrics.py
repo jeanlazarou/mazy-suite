@@ -17,6 +17,9 @@ import argparse
 import sys
 from pathlib import Path
 
+# zero-width characters an SRT can carry invisibly, dropped from the text
+INVISIBLE = dict.fromkeys(map(ord, "​‌‍⁠﻿"))
+
 
 def extract_lines(path):
     """The text of every cue, in order, one entry per line.
@@ -33,7 +36,8 @@ def extract_lines(path):
         if len(rows) < 3:
             raise ValueError(f"{path.name}: malformed block {rows[0]!r}")
 
-        lines.append(" ".join(row.strip() for row in rows[2:]).strip())
+        text = " ".join(row.strip() for row in rows[2:]).translate(INVISIBLE)
+        lines.append(text.strip())
 
     return lines
 

@@ -1,11 +1,10 @@
 # Plan: teach the aligner one singer's voice
 
-Status: two runs measured, on two and on six training albums, and the
-better-of-two rule checked on 34 fresh songs, with and without anchoring; see
-[Results so far](#results-so-far). Step 4 done: the rule ships as
-`--second-model` (2026-11-27), and anchoring is the default since 2026-11-29.
-Run 3 waits for more training albums; see [Data for run
-3](#data-for-run-3). Written 2026-11-13.
+Status: three runs measured, on 26, 78 and 109 songs, and the better-of-two
+rule checked on 34 fresh songs, with and without anchoring; see [Results so
+far](#results-so-far). Step 4 done: the rule ships as `--second-model`
+(2026-11-27), and anchoring is the default since 2026-11-29. `singer-v3`
+replaces `singer-v2` since 2026-12-04. Written 2026-11-13.
 
 ## The idea
 
@@ -388,10 +387,87 @@ than with `singer-v2` (96), and no clean song gets worse.
   kept in training, as "A Million Bucks" was beside "Tender Face"; watch
   "Bride" when `singer-v3` is scored on the test set.
 - **"Shadow Love", entry 64**, is a fade-out at −48 dB. It is sung, and kept.
-- **Seven more albums** with hand-made SRTs are waiting for their stems to be
+- **"And in the Meantime" and "Office Cleaner"**, 13 songs each, timed by
+  hand in 2023–2024, ready since 2026-12-04:
+  - six stems still carried the sync lead-in that was cut from the published
+    songs, so their SRT copies were shifted later to match the stem: "Choose
+    Lose" +5.24 s, "Healing Melody" +1.08 s, "Hear Them Playing" +0.72 s,
+    "The Old School" +2.04 s, "Desk 5" +2.96 s, "Fears Again" +2.38 s. The
+    unshifted copies are in `tmp/backups`;
+  - removed from the copies: the composer markers `[1]`–`[6]` of "Agreed
+    4U", and the lines nobody sings in the stem in "Fears Again", "Inveterate
+    Flirt" and "Witness of Happiness". "The Promotion" gained a
+    "(vocalizations)" line;
+  - "Closed Account", entries 12–15, are whispered, and kept;
+  - new `SUNG` entries for the years, "Y2K", "5AM" and "3rd", and a rule
+    for "$5" ("five dollar").
+- **Four more albums** with hand-made SRTs are waiting for their stems to be
   exported.
 - **The check songs of "Letter 45"** are linked from `tmp/checks/Letter 45`,
   so the evaluation tools see them without the training songs beside them.
+
+### Run 3, 2026-12-04: 109 songs of training
+
+`singer-v3`: the settings of runs 1 and 2, unchanged, trained on the six
+albums of run 2, the five training songs of "Letter 45", "And in the
+Meantime" and "Office Cleaner" (109 songs, 615 windows, 3763 lines, 247 min of
+audio). 25 min on the GPU, 22 GB. One line was left out, longer than a
+window: the 34 s "(vocalizations)" of "Boys Don't Cry". The held-out loss fell
+43% (text only) and 22% (with timestamps), against 41% and 21% for
+`singer-v2`.
+
+On the 34 check songs, every draft anchored, as `srt_generator` drafts by
+default:
+
+| re-placed (> 5 s) | today's model | singer-v2 alone | singer-v3 alone | better of today's and v2 | better of today's and v3 |
+|---|---|---|---|---|---|
+| Survive | 54 | 64 | 53 | 52 | 52 |
+| Confusing Revenge | 28 | 65 | 27 | 14 | 14 |
+| Letter 45 | 46 | 35 | 17 | 30 | 25 |
+| **all 34** | **128** | **164** | **97** | **96** | **91** |
+| already right, all 34 | 543 | 559 | 578 | 580 | 577 |
+
+**`singer-v3` is kept, by the rule set on 2026-11-29.**
+`--second-model` with it leaves 91 re-placed regions against 96 with
+`singer-v2`, and no clean song goes above 5.
+
+**The gain is all on "Letter 45", whose other five songs are now in
+training.** On the two albums the model has never heard, the better of the
+two drafts is exactly where it was, 52 and 14. On a new album, expect what
+`singer-v2` gave; the gain comes once a few of its songs are corrected and
+trained on.
+
+**Alone, the model is now better than today's: 97 re-placed against 128,
+where `singer-v2` had 164.** It still breaks clean songs on its own ("Same
+Name" 2 → 10, "Paint Your Smile" 2 → 6), and the silence count keeps today's
+draft on both. So it stays the second model.
+
+**"Touch the Line" is lost on a tie.** `singer-v3`'s anchored draft has 0
+re-placed regions, today's has 11, and both leave 1 region in silence, so the
+rule keeps today's. A tie that kept the trained draft would save this song
+and "October 10" (2 → 1), and cost "Same Name" (2 → 10, a clean song), "Love
+Attack", "On Love Row" and "Know the Time" (one each): 1 region better in
+total, and one clean song broken. The tie-break stays.
+
+The test set, single pass as in runs 1 and 2:
+
+| re-placed (> 5 s) | today's model | singer-v2 | singer-v3 | better of today's and v2 | better of today's and v3 |
+|---|---|---|---|---|---|
+| Chapter 22 | 93 | 48 | 63 | 40 | 39 |
+| 95% | 179 | 199 | 184 | 161 | 153 |
+| Nothing New | 140 | 129 | 135 | 102 | 97 |
+| **all 38** | **412** | **376** | **382** | **303** | **289** |
+| already right, all 38 | 611 | 582 | 557 | 640 | 640 |
+
+The better of the two hurts no clean song now: "Megaphone", the one
+`singer-v2` broke, has 9 regions in silence in `singer-v3`'s draft and is not
+kept. It makes one bad song worse: "Into Chaos", 11 → 28, where the trained
+draft's lost lines sit on other singing again.
+
+"Bride" goes from 5 re-placed regions to 0 with `singer-v3` (4 with
+`singer-v2`). It shares ten lines with "Ashes of a Dream", now in training, so
+this cannot be told apart from memorised lyrics. Without "Bride" the pair
+still gains on the test set, 298 → 284.
 
 ## Risks
 

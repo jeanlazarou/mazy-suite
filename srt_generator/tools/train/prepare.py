@@ -40,10 +40,19 @@ ONES = (
 ).split()
 TENS = "_ _ twenty thirty forty fifty sixty seventy eighty ninety".split()
 
+# zero-width characters an SRT can carry invisibly, dropped from the text
+INVISIBLE = dict.fromkeys(map(ord, "​‌‍⁠﻿"))
+
 # words and numbers sung differently from how they are written
 SUNG = {
     "182": "hundred eighty-two",  # Mind Your Short Life
     "DoL": "Doll",  # Denial of Love
+    "1968": "nineteen sixty-eight",  # The Old School
+    "1987": "nineteen eighty-seven",  # The Old School
+    "2022": "twenty twenty-two",  # The Old School
+    "Y2K": "Y two K",  # The Old School
+    "5AM": "five AM",  # Agreed 4U
+    "3rd": "third",  # Desk 5
 }
 
 
@@ -62,7 +71,7 @@ def number_words(n):
 
 def spell_digits(text):
     """Write numbers, and the words in SUNG, as they are sung: '1,987' and
-    "'65" become words.
+    "'65" become words, '$5' becomes 'five dollar'.
 
     The aligner matches tokens against audio, and a digit is never what
     was performed; how-it-works records digit lines failing 2.3 times as
@@ -78,6 +87,7 @@ def spell_digits(text):
         text,
     )
     text = re.sub(r"'(\d\d)\b", words, text)
+    text = re.sub(r"\$(\d+)\b", lambda m: f"{words(m)} dollar", text)
     text = re.sub(r"\b(\d+)/(\d+)\b", r"\1 \2", text)
 
     return re.sub(r"\b(\d{1,3}(?:,\d{3})+|\d+)\b", words, text)
@@ -151,7 +161,7 @@ def main(argv=None):
             audio = load_audio(wav)
             duration = len(audio) / SAMPLE_RATE
             segments = [
-                (s, e, spell_digits(" ".join(text.split())))
+                (s, e, spell_digits(" ".join(text.translate(INVISIBLE).split())))
                 for s, e, text in parse_srt(fixed)
             ]
 

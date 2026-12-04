@@ -1160,6 +1160,17 @@ well. `--quick` gives the one-pass draft.
 "Unspoken Feelings" stays at 29 re-placed of 43 every way. Neither model
 aligns it and neither transcript hears it: the shape of "Into Chaos".
 
+**A third training run, on 109 songs, takes the pair from 96 to 91.**
+`singer-v3` adds two albums and five songs of "Letter 45" to the training
+data. Alone and anchored it now beats `large-v3`, 97 re-placed against 128
+(`singer-v2`: 164), but it still breaks clean songs on its own, so it stays
+the second model. The whole gain of the pair is on "Letter 45", whose other
+songs it was trained on: on the two albums it has never heard, the pair is
+exactly where it was. Training on a few corrected songs of an album helps
+with the rest of that album; more songs from other albums did not help the
+pair. [training-plan.md](training-plan.md#run-3-2026-12-04-109-songs-of-training)
+has the tables.
+
 ### What to actually do
 
 The practical conclusion, and the thing a user needs rather than a rate:
@@ -1167,7 +1178,8 @@ The practical conclusion, and the thing a user needs rather than a rate:
 1. **Run the default.** It aligns, then anchors, in about two minutes a song.
    On 34 fresh songs that removed 53% of the re-placement work of a single
    pass. With a model trained on the singer, add `--second-model`: together
-   they removed 64%, in about four minutes a song. `--quick` gives the
+   they removed 64% with `singer-v2` and 66% with `singer-v3`, in about four
+   minutes a song. `--quick` gives the
    single-pass draft in half the time.
 2. **Read the warning.** The tool now says when a draft shows the signatures
    above, and where. Do not judge by the first few lines; a cascade can begin
