@@ -53,6 +53,7 @@ The file can contain some specific things:
   - every `$AC` string is replace with the author list and the creation date found in the JSON file
   - a token before the first `$T:`, or one with no matching song in the JSON file, is replaced with nothing
 - say where a song comes from with `$KIND:`, `$FROM:` and `$NOTE:` (see [Where a song comes from](#where-a-song-comes-from))
+- give a song a colour of its own with `$COLOR:` (see [A song's colour](#a-songs-colour))
 - pick a rendering theme with a `$THEME:name` line (see [Description themes](#description-themes))
 - the content of blocks starting with `<style>` and ending with a matching `</style>` is added as CSS style
 
@@ -123,6 +124,44 @@ show this element (`orbit` in the list under its ring, not on the ring itself).
 deliberately leave it out — a theme opts in by overriding the `display: none`
 set on `.description-themed .description-origin`.
 
+## A song's colour
+
+A song can have a colour of its own, written as a bullet under it: a colour
+code, then the colour's name if you want one.
+
+```markdown
+1. $T:Amber of Waiting
+
+   - $AC
+   - $COLOR:#FFBF00 Amber
+```
+
+- the code is `#` followed by 3 or 6 hex digits; anything else is ignored, with
+  a warning in the console
+- the name is optional and only shows as a tooltip
+- one colour per song: if there are two, the first counts; a `$COLOR:` before
+  the first `$T:` belongs to no song and is ignored
+
+The line itself is removed. In every theme, the song gets a small square of its
+colour in front of its title:
+
+```html
+<span class="description-song-swatch" style="--song-color: #FFBF00" title="Amber" aria-hidden="true"></span>
+<span class="description-song-title">Amber of Waiting</span>
+```
+
+The colour also goes on the song's list item, as `--song-color`, with the class
+`description-song-colored`, so that a theme can paint the whole song with it.
+`prism` does: a song with a `$COLOR:` is shown in its own colour instead of a
+hue from the colour wheel. To hide the squares in one album, add this to its
+`<style>` block:
+
+```css
+#playlist-description .description-song-swatch {
+  display: none;
+}
+```
+
 ## Description themes
 
 Without a theme the description gets the plain rendering: no art direction, just
@@ -156,7 +195,7 @@ the console). If the file has more than one marker, the first one wins.
 | `neon`    | always dark — purple/cyan glow, monospace track numbers, magenta links                           |              no               |
 | `dossier` | a case file — manila paper, typewriter type, each origin boxed and stamped with what it is       |              yes              |
 | `lineage` | a line of descent — the year the material was written, an arrow, then what the track became      |              yes              |
-| `prism`   | one hue per track, spread around the colour wheel — coloured bar, number, badge and origin block |              yes              |
+| `prism`   | one hue per track, spread around the colour wheel, or the track's own `$COLOR:` — coloured bar, number, badge and origin block |              yes              |
 | `orbit`   | the track titles on a ring around a circular cover, with the full list under it                  |              yes              |
 
 and the **gallery** family — one layout, eight colour atmospheres (see below):

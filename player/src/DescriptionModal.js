@@ -86,11 +86,31 @@ function numberSongs(body) {
   if (count !== null) body.style.setProperty("--song-count", count);
 }
 
+// A song with a `$COLOR:` has a swatch in front of its title. Its colour goes
+// on the whole list item as `--song-color`, for the themes that paint a song
+// with it (`prism` does), and a class marks the item, as CSS cannot test
+// whether a custom property is set.
+function colorSongs(body) {
+  body.querySelectorAll(".description-list > li").forEach((song) => {
+    const swatch = song.querySelector(".description-song-swatch");
+    const color = swatch?.style.getPropertyValue("--song-color").trim();
+
+    song.classList.toggle("description-song-colored", Boolean(color));
+
+    if (color) {
+      song.style.setProperty("--song-color", color);
+    } else {
+      song.style.removeProperty("--song-color");
+    }
+  });
+}
+
 function decorateBody(body, theme) {
   if (!body) return;
 
   copySongDetails(body, theme);
   numberSongs(body);
+  colorSongs(body);
 }
 
 function Content() {

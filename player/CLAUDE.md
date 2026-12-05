@@ -71,13 +71,19 @@ Sequencer state change → document.dispatchEvent(CustomEvent)
 
 ### Playlist Loading
 
-Query param `?list=name` loads `./data/{name}.json`. A sibling `.md` file is loaded for the description panel. Description markdown supports special tokens: `$T:song-title` (song marker), `$A` (authors), `$C` (creation date), `$AC` (authors + date), `$KIND:`/`$FROM:`/`$NOTE:` (where a song comes from), `$THEME:name` (rendering theme), and inline `<style>` blocks.
+Query param `?list=name` loads `./data/{name}.json`. A sibling `.md` file is loaded for the description panel. Description markdown supports special tokens: `$T:song-title` (song marker), `$A` (authors), `$C` (creation date), `$AC` (authors + date), `$KIND:`/`$FROM:`/`$NOTE:` (where a song comes from), `$COLOR:` (a song's own colour), `$THEME:name` (rendering theme), and inline `<style>` blocks.
 
 ### Song origin markers
 
 `$KIND:`, `$FROM:` and `$NOTE:` are parsed by `descriptionOrigin.js` and are the one part of the preprocessing that is **not** a per-line substitution: they are collected per song (keyed by the song's index, `-1` before the first `$T:`), their lines are dropped from the markdown, and the group is re-emitted as a single `<span class="description-origin">` in place of the first marker of the group. The emitted markup is inline spans, not a `<div>` — the block sits inside a list item, and inline HTML is what Remarkable passes through untouched; the stylesheet gives the outer span `display: block`. Dropping the consumed lines (rather than blanking them) matters: a blank line inside a list would turn the tight list loose.
 
 Themes **opt in** to the origin block — `DescriptionThemes.css` sets `display: none` on `.description-themed .description-origin`, and `dossier` and `lineage` turn it back on. `sleeve`, `liner`, `minimal` and `neon` predate the marker and deliberately leave it out. The base (unthemed) styling of the block, including its dark-mode rules, is scoped with `:not(.description-themed)` so those id-level rules cannot outrank a theme's.
+
+### Song colours
+
+`$COLOR:` is parsed by `descriptionColor.js`. Like the origin markers it is collected per song in `preProcessDescription` and its line is dropped, not blanked. The index of each song's title line is remembered when its `$T:` is read, and after the pass a `<span class="description-song-swatch" style="--song-color: …">` is inserted in front of that title's span. Only `#rgb` and `#rrggbb` codes are accepted: the value ends up in a `style` attribute, so that check is what keeps other markup out.
+
+`DescriptionModal`'s `colorSongs` copies the swatch's `--song-color` onto the song's `<li>` and toggles `description-song-colored` on it, since CSS cannot test whether a custom property is set. It runs after `copySongDetails`, so `orbit`'s copy of the list is coloured too. The swatch's base style is class-level, in the shared section of `DescriptionThemes.css`. `prism` reads its colours through per-item variables (`--prism-color`, `--prism-ink`, `--prism-from`, `--prism-tint`), computed from the wheel's hue, or from the song's colour for a coloured song. A song's colour can be anything from near white to near black, so text drawn in it is `color-mix`ed with `--desc-heading`, and washes and the badge with `--desc-bg`.
 
 ### Description themes
 

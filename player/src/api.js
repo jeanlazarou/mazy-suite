@@ -4,6 +4,7 @@ import { parseLyrics } from "./srt_parser";
 import { ALBUMS_FILE } from "./features";
 import { DEFAULT_THEME, normalizeTheme, themeMarker } from "./descriptionThemes";
 import { originMarker, renderOrigin } from "./descriptionOrigin";
+import { colorMarker, renderSwatch } from "./descriptionColor";
 
 export const DATA = global.features.isolatedPlayer ? "./data" : "../data"
 
@@ -200,6 +201,10 @@ function preProcessDescription(content, byTitle) {
   let songIndex = -1;
   const origins = new Map();
 
+  // where each song's title is, and the colour of the songs that have one
+  const titleLines = new Map();
+  const colors = new Map();
+
   const lines = content
     .split("\n")
     .map((line, index) => {
@@ -237,12 +242,28 @@ function preProcessDescription(content, byTitle) {
 
         current = byTitle[title];
         songIndex += 1;
+        titleLines.set(songIndex, index);
 
         // wrapped so that themes can style the song title on its own
         return line.replace(
           /\$T:(.*)/,
           '<span class="description-song-title">$1</span>'
         );
+      }
+
+      const color = colorMarker(line);
+
+      if (color) {
+        if (color.hex === null) {
+          console.warn(`Ignoring "$COLOR:${color.text}", expected a colour code like #FFBF00`);
+        } else if (songIndex < 0) {
+          console.warn(`Ignoring "$COLOR:${color.text}", it comes before the first song`);
+        } else if (!colors.has(songIndex)) {
+          colors.set(songIndex, color);
+        }
+
+        // the swatch goes in front of the song's title, the line itself nowhere
+        return null;
       }
 
       const origin = originMarker(line);
@@ -270,6 +291,15 @@ function preProcessDescription(content, byTitle) {
     const html = renderOrigin(fields);
 
     lines[at[0]] = html === null ? null : `${prefix}${html}`;
+  });
+
+  colors.forEach((color, song) => {
+    const at = titleLines.get(song);
+
+    lines[at] = lines[at].replace(
+      '<span class="description-song-title">',
+      `${renderSwatch(color)}<span class="description-song-title">`
+    );
   });
 
   setStyles(styles.join("\n"));

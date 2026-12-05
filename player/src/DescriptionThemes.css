@@ -85,6 +85,26 @@
   margin-left: -2.2rem;
 }
 
+/* a song's `$COLOR:`, as a small domed square in front of its title. The mid
+   grey hairline keeps a colour close to the background visible, on light and
+   dark themes alike. */
+.description-body .description-song-swatch {
+  display: inline-block;
+  width: 0.78em;
+  height: 0.78em;
+  margin-right: 0.5em;
+  vertical-align: -0.04em;
+  border-radius: 0.2em;
+  background-color: var(--song-color);
+  background-image: radial-gradient(
+      circle at 30% 28%,
+      rgba(255, 255, 255, 0.45),
+      rgba(255, 255, 255, 0) 62%
+    ),
+    linear-gradient(135deg, rgba(255, 255, 255, 0.12), rgba(0, 0, 0, 0.2));
+  box-shadow: inset 0 0 0 1px rgba(128, 128, 128, 0.35);
+}
+
 /* ------------------------------------------------------------------ *
  * the plain rendering — what an album with no `$THEME:` gets
  *
@@ -794,7 +814,8 @@
  * prism — one hue per track, spread around the colour wheel
  *
  * The hue comes from `--song-index`, set on each list item by
- * DescriptionModal (CSS cannot count siblings).
+ * DescriptionModal (CSS cannot count siblings). A song with a `$COLOR:` is
+ * painted with its own colour instead.
  * ------------------------------------------------------------------ */
 
 #playlist-description.description-theme-prism {
@@ -821,22 +842,37 @@
    album, far enough apart that neighbouring tracks never look alike */
 .description-theme-prism .description-body .description-list > li {
   --hue: calc(var(--song-index, 0) * 37);
+  /* the bar and the badge, the number and the year, the hover and origin wash */
+  --prism-color: hsl(var(--hue) 72% var(--prism-lightness));
+  --prism-ink: var(--prism-color);
+  --prism-from: hsl(var(--hue) 45% 35%);
+  --prism-tint: hsl(var(--hue) var(--prism-wash-sat) var(--prism-wash));
   padding-left: 3.1rem;
   border-top: none;
-  border-left: 4px solid hsl(var(--hue) 72% var(--prism-lightness));
+  border-left: 4px solid var(--prism-color);
   border-radius: 0 6px 6px 0;
   transition: background 150ms ease;
 }
 
+/* A song's own colour can be anything from near white to near black, so the
+   text drawn in it is mixed with the heading colour and the washes with the
+   background, which keeps them readable in light and dark mode. */
+.description-theme-prism .description-body .description-list > li.description-song-colored {
+  --prism-color: var(--song-color);
+  --prism-ink: color-mix(in oklab, var(--song-color) 55%, var(--desc-heading));
+  --prism-from: var(--prism-ink);
+  --prism-tint: color-mix(in srgb, var(--song-color) 16%, var(--desc-bg));
+}
+
 .description-theme-prism .description-body .description-list > li:hover {
-  background: hsl(var(--hue) var(--prism-wash-sat) var(--prism-wash));
+  background: var(--prism-tint);
 }
 
 .description-theme-prism .description-body .description-list > li::before {
   left: 0.85rem;
   font-size: 0.8rem;
   font-weight: 700;
-  color: hsl(var(--hue) 72% var(--prism-lightness));
+  color: var(--prism-ink);
 }
 
 .description-theme-prism .description-body h1 {
@@ -873,14 +909,14 @@
   padding: 0.45rem 0.6rem;
   border: none;
   border-radius: 6px;
-  background: hsl(var(--hue) var(--prism-wash-sat) var(--prism-wash));
+  background: var(--prism-tint);
   line-height: 1.5;
 }
 
 .description-theme-prism .description-body .description-origin-kind {
   padding: 0.1em 0.5em;
   border-radius: 999px;
-  background: hsl(var(--hue) 72% var(--prism-lightness));
+  background: var(--prism-color);
   color: #fff;
   font-size: 0.7em;
   font-weight: 700;
@@ -888,7 +924,7 @@
 }
 
 .description-theme-prism .description-body .description-origin-from {
-  color: hsl(var(--hue) 45% 35%);
+  color: var(--prism-from);
   font-weight: 600;
 }
 
@@ -925,11 +961,23 @@
   color: #14141a;
 }
 
+.player-modal-dark .description-theme-prism .description-body .description-list > li {
+  --prism-from: hsl(var(--hue) 55% 72%);
+}
+
 .player-modal-dark
   .description-theme-prism
   .description-body
-  .description-origin-from {
-  color: hsl(var(--hue) 55% 72%);
+  .description-list
+  > li.description-song-colored {
+  --prism-from: var(--prism-ink);
+}
+
+/* white or near-black text cannot sit on every colour: a song's own colour
+   gets a lighter badge (darker in dark mode) with the heading colour on it */
+.description-theme-prism .description-body .description-song-colored .description-origin-kind {
+  background: color-mix(in srgb, var(--song-color) 40%, var(--desc-bg));
+  color: var(--desc-heading);
 }
 
 /* ------------------------------------------------------------------ *
