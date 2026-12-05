@@ -1053,6 +1053,20 @@
     0 20px 50px rgba(0, 0, 0, 0.55);
 }
 
+/* what the file has after the track list goes under the ring and its copy,
+   set apart like the copy (full width: the body centres its children) */
+.description-theme-orbit .description-body > .description-list ~ :not(.description-details) {
+  order: 6;
+}
+
+.description-theme-orbit .description-body > .description-list + :not(.description-details) {
+  width: 46rem;
+  max-width: 100%;
+  margin-top: 2.5rem;
+  padding-top: 1.8rem;
+  border-top: 1px solid var(--desc-rule);
+}
+
 .description-theme-orbit .description-body > .description-list {
   order: 4;
   position: relative;
@@ -1237,6 +1251,18 @@
 
 .description-family-gallery .description-body .description-list {
   order: 2;
+}
+
+/* what the file has after the track list stays after it, set apart like the
+   list itself */
+.description-family-gallery .description-body > .description-list ~ * {
+  order: 3;
+}
+
+.description-family-gallery .description-body > .description-list + * {
+  margin-top: 2.2rem;
+  padding-top: 1.8rem;
+  border-top: 1px solid var(--desc-rule);
 }
 
 .description-family-gallery .description-body h1 {

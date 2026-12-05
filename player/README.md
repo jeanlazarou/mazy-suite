@@ -228,6 +228,11 @@ altogether and the list is shown once.
 `DescriptionModal` puts `--song-index` on every song and `--song-count` on the
 list — CSS cannot count siblings. Any theme can use them.
 
+`orbit` and the gallery family rearrange the description: the title, year and
+cover come before the list. Anything written after the track list, such as a
+notice or credits, stays at the end, set apart by a hairline rule. In `orbit` it
+goes under the copy of the list.
+
 ### The gallery family
 
 `dusk`, `ember`, `garnet`, `ochre`, `moss`, `plum`, `ivory` and `slate` are the
