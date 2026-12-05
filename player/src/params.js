@@ -14,3 +14,7 @@ export function isConfig() {
 
   return _.has(hash, "config");
 }
+
+export function isPreview() {
+  return params("preview") === "description";
+}

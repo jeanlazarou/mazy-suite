@@ -4,7 +4,7 @@ import { useAtom, useAtomValue } from "jotai";
 import { createTheme, ThemeProvider } from "@mui/material/styles";
 
 import { VERSION } from "./features";
-import { isConfig, params } from "./params";
+import { isConfig, isPreview, params } from "./params";
 
 import "./index.css";
 
@@ -13,17 +13,19 @@ import { currentPlaylistUrl } from "./atoms";
 import { Albums } from "./Albums";
 import { SetsGate } from "./SetsGate";
 import { Config } from "./Config";
+import { DescriptionPreview } from "./DescriptionPreview";
 import { darkMode } from "./DarkModeToggle";
 import { listAddress } from "./api";
 
 console.info(`${VERSION.name} version ${VERSION.version}`);
 
+const requestedList = () =>
+  global.features.defaultList ? "default" : params("list", undefined);
+
 function Main() {
   const [playlistUrl, setPlaylistUrl] = useAtom(currentPlaylistUrl);
 
-  const list = global.features.defaultList
-    ? "default"
-    : params("list", undefined);
+  const list = requestedList();
 
   useEffect(() => {
     if (playlistUrl === null) {
@@ -49,7 +51,15 @@ function Themed({ children }) {
 
 createRoot(document.getElementById("root")).render(
   <React.StrictMode>
-    <Themed>{isConfig() ? <Config /> : <Main />}</Themed>
+    <Themed>
+      {isConfig() ? (
+        <Config />
+      ) : isPreview() ? (
+        <DescriptionPreview list={requestedList()} />
+      ) : (
+        <Main />
+      )}
+    </Themed>
   </React.StrictMode>
 );
 

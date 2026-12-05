@@ -9,6 +9,7 @@
   - [x] include optional timeline of compositions
   - [x] selectable rendering theme (`$THEME:name`)
   - [x] per-song origin: rework/remix/AI, and when the original was written
+  - [x] preview with another theme, without editing the file (`?preview=description`)
 - [x] save playlist
 - [x] save to clipboard
 - [x] show song loading
@@ -279,6 +280,29 @@ gives the theme its dark variant.
 A `<style>` block in the description file still wins over the theme (those
 blocks use `#playlist-description ...` selectors, which are more specific), so
 an album can pick a theme and then tweak it.
+
+## Previewing a description
+
+`?list=<album>&preview=description` opens that album's description panel and
+nothing else: no audio is loaded, there is no playlist and no toolbar. Four more
+parameters say how to draw it, without touching the description file:
+
+| Parameter          | Effect                                                               |
+| ------------------ | -------------------------------------------------------------------- |
+| `theme=<name>`     | draw it with this theme instead of the file's `$THEME:`              |
+| `timeline=1`       | show the timeline                                                     |
+| `dark=1`, `dark=0` | dark mode on or off; the player's own switch is left as it was        |
+| `mobile=1`         | the phone layout (give the window a phone's width as well)            |
+
+For example `?list=chapter-22&preview=description&theme=garnet&timeline=1`.
+
+A page that shows the preview in a frame can change those four without
+reloading it, by posting `{ type: "description-preview:view", theme, timeline,
+dark, mobile }` (any of them) to the frame. Once the album is loaded, the
+preview posts `{ type: "description-preview:ready", version, list, error }` to
+the page around it. Only a known theme name and true/false values are taken
+from a message, so a message cannot put anything else on the page.
+[album_studio](../album_studio/) is built on this.
 
 ## Links
 

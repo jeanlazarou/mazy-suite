@@ -221,6 +221,9 @@ function Content() {
   );
 }
 
+// the panel on its own, for the description preview (`?preview=description`)
+export { Content as DescriptionContent };
+
 export function DescriptionModal() {
   const isMobileDevice = useIsMobile();
   const [open, setOpen] = useAtom(viewingDescription);
