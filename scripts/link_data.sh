@@ -23,13 +23,13 @@
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
-ALL_APPS="player player_editor live_prompter gig_anim lyrics-cards sequence-builder twin_diff"
+ALL_APPS="player player_editor live_prompter gig_anim lyrics-cards sequence-builder twin_diff album_studio"
 
 # What each app serves. Apps absent from this list need neither.
 app_needs() {
   case $1 in
     player | player_editor | live_prompter | gig_anim | sequence-builder | twin_diff) echo "data music" ;;
-    lyrics-cards) echo "data" ;;
+    lyrics-cards | album_studio) echo "data" ;;
     *) return 1 ;;
   esac
 }

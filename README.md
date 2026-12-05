@@ -31,6 +31,7 @@ player, loaded with the demo album.
 | [mix-mastering](mix-mastering/) | Audio mastering studio in Go: DSP chain (EQ, compression, limiting, stereo), CLI **and** a React/WebAssembly web UI |
 | [twin_diff](twin_diff/) | Two recordings of one song side by side, the way a text diff shows two versions of a file: vertical waveforms, time downward, with what stayed, changed, was added or dropped marked and lined up |
 | [vox_noise_gate](vox_noise_gate/) | Noise gate for vocal takes: finds the silences between the phrases, lets you check and adjust them on the waveform, and exports a clean WAV, bit-exact everywhere else |
+| [album_studio](album_studio/) | Chooses how an album's description looks: every theme at once, drawn by the player itself, two side by side with timeline, dark and phone switches, a memory of what you tried, and a check of the album's files |
 
 ### Desktop & command line
 

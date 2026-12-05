@@ -14,7 +14,7 @@ instead of the domain root. That's the part that needs per-app checking.
 
 This was done for `player`, `massembler`, `mix-mastering`, `gig_anim`,
 `lyrics-cards`, `player_editor`, `lyrics_book`, `twin_diff`,
-`sequence-builder` and `live_prompter`, and (below) surveyed for the rest. Use
+`sequence-builder`, `live_prompter` and `album_studio`, and (below) surveyed for the rest. Use
 this doc to bring the remaining ones online.
 
 ## Why a subpath breaks apps that weren't built for it
@@ -244,6 +244,7 @@ proves what GitHub actually serves.
 | track_mixer | default (`/`) | `fetch('/__suite/list')` in `api.js` | needs base fix; confirm the `/__suite/list` call is dev-only before touching it |
 | groove_lab | default (`/`) | none found | needs `base: './'` |
 | sequence-builder | `./` | none — it had no album loading at all, only a local file picker | **deployed**; now reads the shared albums (`./data` probe, `../data` fallback, like twin_diff), has its own `build_site.sh` branch (`SUITE_SITE=1` skips copying `public/`, whose music link can be a whole collection); verified on a locally assembled site under `/mazy-suite/` |
+| album_studio | `./` | none | **deployed**; built for it: data found by the same `./data` probe with a `../data` fallback, the player at `../player/` (its previews are the player's own `?preview=description` frames, so `player` must be deployed beside it), in the `SUITE_SITE` branch like sequence-builder; verified on a locally assembled site under `/mazy-suite/`, opened from its portal card |
 
 gig_anim needed one more thing beyond path fixes: it has no album-list browsing
 mode at all (`fetchAlbums`/`fetchAlbumDetails` in `endpoints.ts` are unused —
