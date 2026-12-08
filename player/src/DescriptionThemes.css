@@ -1007,6 +1007,8 @@
   /* half the square the ring lives in: the ring plus room for a title */
   --orbit-radius: calc(var(--orbit-ring) + 95px);
   --orbit-box: calc(var(--orbit-radius) * 2);
+  /* the space above the ring box, which the cover must also come down by */
+  --orbit-gap: 1.5rem;
   font-family: "Avenir Next", "Segoe UI", Roboto, Helvetica, sans-serif;
 }
 
@@ -1032,7 +1034,7 @@
 
 /* the cover is pulled out of the flow and dropped into the middle of the
    ring: the paragraph keeps no height, and the image is pushed down by half
-   the ring box that follows it */
+   the ring box that follows it, plus the gap above that box */
 .description-theme-orbit .description-body > p:has(img) {
   order: 3;
   height: 0;
@@ -1042,7 +1044,7 @@
 
 .description-theme-orbit .description-body img {
   position: relative;
-  top: var(--orbit-radius);
+  top: calc(var(--orbit-gap) + var(--orbit-radius));
   width: 230px;
   height: 230px;
   margin: 0;
@@ -1072,7 +1074,7 @@
   position: relative;
   width: var(--orbit-box);
   height: var(--orbit-box);
-  margin: 1.5rem 0 0;
+  margin: var(--orbit-gap) 0 0;
   padding: 0;
 }
 
