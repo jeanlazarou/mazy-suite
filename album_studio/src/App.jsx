@@ -152,7 +152,17 @@ export function App() {
         reachable={reachable}
       />
       <div className="studio-body">
-        {entries ? <AlbumList entries={entries} audits={audits} selected={selected} onSelect={openAlbum} /> : <nav />}
+        {entries ? (
+          <AlbumList
+            entries={entries}
+            audits={audits}
+            recordOf={(name) => albumRecord(state, name)}
+            selected={selected}
+            onSelect={openAlbum}
+          />
+        ) : (
+          <nav />
+        )}
         <main className="studio-main">{main()}</main>
       </div>
     </div>

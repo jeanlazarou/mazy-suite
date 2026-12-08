@@ -11,6 +11,7 @@
   --warning: #f2c14e;
   --info: #8fb4e8;
   --ok: #6fcf97;
+  --pending: #c9a0ff;
 
   color-scheme: dark;
   font: 14px/1.4 system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -313,6 +314,20 @@ code {
   color: var(--text);
 }
 
+/* a download whose theme the file does not have yet */
+.album-pending {
+  color: var(--muted);
+}
+
+.album-pending b,
+.theme-pending {
+  color: var(--pending);
+}
+
+.album-pending .link-button {
+  margin-left: 6px;
+}
+
 .layouts {
   display: flex;
   gap: 2px;
@@ -321,6 +336,10 @@ code {
 .keys {
   color: var(--muted);
   font-size: 12px;
+}
+
+.key-off {
+  opacity: 0.4;
 }
 
 .album-issues {
@@ -489,6 +508,24 @@ code {
 .tag-file {
   color: var(--ok);
   border-color: var(--ok);
+}
+
+.tag-pending {
+  color: var(--pending);
+  border-color: var(--pending);
+}
+
+.tag-unsaved {
+  color: var(--warning);
+  border-color: var(--warning);
+  border-style: dashed;
+}
+
+/* in A and B, beside the theme: bigger, it answers "is this the saved one?" */
+.slot-head .tag {
+  font-size: 12px;
+  padding: 1px 6px;
+  white-space: nowrap;
 }
 
 .slot-mark {

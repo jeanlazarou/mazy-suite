@@ -54,7 +54,9 @@ pnpm build
   file's theme, `withTheme`, `checkDescription`, `checkAlbum`.
 - `src/audit.js` — one album: fetches its files, runs the checks, looks for the
   covers, images and lyrics files.
-- `src/store.js` — pure state updates and `localStorage` (`album-studio`).
+- `src/store.js` — pure state updates and `localStorage` (`album-studio`);
+  `pendingDownload`: the last download while the file has another theme.
+- `src/when.js` — a time today, a date otherwise.
 - `src/preview.js` — preview addresses and the default player address.
 - `src/components/` — `AlbumView` (overview, trail, A and B, keys), `Slot`,
   `Overview`, `PreviewFrame`, `ChecksView`, `AlbumList`, `Header`, `Issues`.

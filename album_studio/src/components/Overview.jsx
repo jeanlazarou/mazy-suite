@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 
 import { DESCRIPTION_THEMES, familyOf } from '../player.js';
 import { PreviewFrame } from './PreviewFrame.jsx';
+import { DownloadTag } from './Trail.jsx';
 
 const THUMB_WIDTH = 176;
 const THUMB_HEIGHT = 110;
@@ -9,7 +10,7 @@ const THUMB_HEIGHT = 110;
 // a few at a time: every one of them is a whole player
 const AT_ONCE = 3;
 
-function Thumb({ theme, list, playerUrl, view, active, slots, inFile, note, downloaded, onPick, onDone }) {
+function Thumb({ theme, list, playerUrl, view, active, slots, inFile, note, downloaded, pending, onPick, onDone }) {
   const done = useRef(false);
 
   const finish = () => {
@@ -49,7 +50,7 @@ function Thumb({ theme, list, playerUrl, view, active, slots, inFile, note, down
       <div className="thumb-label">
         <span className="thumb-name">{theme}</span>
         {inFile ? <span className="tag tag-file" title="the theme the description file uses">file</span> : null}
-        {downloaded ? <span className="tag" title="downloaded with this theme">↓</span> : null}
+        {downloaded ? <DownloadTag at={downloaded} pending={pending} /> : null}
         {note ? <span className="tag" title={note}>✎</span> : null}
         <span className="thumb-slots">
           {slots.a ? <span className="slot-mark slot-a">A</span> : null}
@@ -74,7 +75,7 @@ function Thumb({ theme, list, playerUrl, view, active, slots, inFile, note, down
 
 // Every theme at once, drawn small with slot A's switches. Give it a `key`
 // that changes with the album, so the frames are loaded again from the start.
-export function Overview({ list, playerUrl, view, a, b, fileTheme, record, onPick }) {
+export function Overview({ list, playerUrl, view, a, b, fileTheme, pending, record, onPick }) {
   const [finished, setFinished] = useState(0);
 
   let family = null;
@@ -100,6 +101,7 @@ export function Overview({ list, playerUrl, view, a, b, fileTheme, record, onPic
               inFile={fileTheme === theme}
               note={record.notes[theme]}
               downloaded={record.downloaded[theme]}
+              pending={pending?.theme === theme}
               onPick={onPick}
               onDone={() => setFinished((n) => n + 1)}
             />

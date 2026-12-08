@@ -9,7 +9,7 @@ export const DEFAULT_VIEW = { timeline: false, dark: true, mobile: false };
 
 const DEFAULTS = { playerUrl: null, album: null, page: 'album', layout: 'split', albums: {} };
 
-export const EMPTY_RECORD = { a: null, b: null, seen: [], notes: {}, downloaded: {} };
+export const EMPTY_RECORD = { a: null, b: null, seen: [], notes: {}, downloaded: {}, forgotten: 0 };
 
 export function loadState(storage = globalThis.localStorage) {
   try {
@@ -58,6 +58,25 @@ export function setNote(record, theme, note) {
 
 export function markDownloaded(record, theme, at) {
   return { ...record, downloaded: { ...record.downloaded, [theme]: at } };
+}
+
+// The last download while the description file does not have its theme: the
+// new file is not in the data folder yet, or has not been read again since.
+// `file` is what fileTheme found, null when there is no file. Downloads made
+// before a "forget" do not count.
+export function pendingDownload(record, file) {
+  if (!file) return null;
+
+  const [theme, at] = Object.entries(record.downloaded).reduce(
+    (last, entry) => (entry[1] > last[1] ? entry : last),
+    [null, record.forgotten]
+  );
+
+  return theme !== null && (theme !== file.theme || !file.known) ? { theme, at } : null;
+}
+
+export function forgetDownloads(record, at) {
+  return { ...record, forgotten: at };
 }
 
 export function clearTrail(record) {

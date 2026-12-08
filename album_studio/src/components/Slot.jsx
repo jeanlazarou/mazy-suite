@@ -22,7 +22,7 @@ function ThemeSelect({ value, onChange }) {
 
 // One side of the comparison: a theme, its switches, a note about it for this
 // album, the download, and the preview filling the rest.
-export function Slot({ slot, view, hidden, onView, onTheme, note, onNote, download, frame }) {
+export function Slot({ slot, view, hidden, onView, onTheme, note, onNote, saved, download, frame }) {
   const [box, size] = useBoxSize();
   const label = slot.toUpperCase();
 
@@ -31,6 +31,11 @@ export function Slot({ slot, view, hidden, onView, onTheme, note, onNote, downlo
       <header className="slot-head">
         <span className={`slot-mark slot-${slot}`}>{label}</span>
         <ThemeSelect value={view?.theme} onChange={onTheme} />
+        {saved ? (
+          <span className={`tag tag-${saved.kind}`} title={saved.title}>
+            {saved.text}
+          </span>
+        ) : null}
         {view
           ? SWITCHES.map(({ flag, label }) => (
               <label key={flag} className="switch">

@@ -38,8 +38,10 @@ that what answers is not a player with the preview mode (another app on port
 ## The screen
 
 - **Albums**, on the left: each with the theme its description uses today and
-  a count of its errors and warnings. The filter matches names, titles and
-  themes (type `default` to see the albums that have no theme yet).
+  a count of its errors and warnings. An album you downloaded with another
+  theme shows both, `liner → garnet ↓`, until the new file is in the data
+  folder (see [Choosing a theme](#choosing-a-theme)). The filter matches names,
+  titles and themes (type `default` to see the albums that have no theme yet).
 - **Checks**: one line, opened when there is an error. See [Checks](#checks).
 - **Every theme**: the album drawn small with each theme, using A's timeline and
   dark switches. Click one to show it in **A**, shift-click (or its **B**
@@ -49,7 +51,9 @@ that what answers is not a player with the preview mode (another app on port
   answers *how did the previous one look?* Click one to bring it back.
 - **A and B**: the two themes being compared, each with its own switches:
   **timeline**, **dark**, **phone** (a phone's width and the player's phone
-  layout). The note field keeps a note about that theme for that album.
+  layout). Beside the theme, a tag says how it stands against the
+  description file: *in the file* (green), *not saved · file: …* (yellow), or *↓ not in the data folder yet* (violet) for the theme you
+  downloaded last. The note field keeps a note about that theme for that album.
   **A | B** shows both, **A** or **B** one of them at full size.
 
 The desktop previews are drawn at 1280 pixels wide, as in the player, and
@@ -57,11 +61,11 @@ scaled down into their box; switch to **A** or **B** to see one at full size.
 
 ### Keys
 
-| Key       | Does                                         |
-| --------- | -------------------------------------------- |
-| ← →       | A to the previous / next theme               |
-| ⇧ ← →     | the same for B                               |
-| x         | flip between A and B, shown one at a time    |
+| Key       | Does                                                          |
+| --------- | ------------------------------------------------------------- |
+| ← →       | A to the previous / next theme                                |
+| ⇧ ← →     | the same for B                                                |
+| x         | flip between A and B, shown one at a time, once B has a theme |
 
 ## Choosing a theme
 
@@ -70,6 +74,12 @@ first `$THEME:` line is changed, or one is added on top when there was none, and
 nothing else in the file is touched. Put it in the data folder in place of the
 old one, upload it as usual, then press **reload** in the studio: it reads the
 album's files again, and the file's theme is marked *file*.
+
+Until then, the studio shows the download in violet: at the top, next to the
+file's theme (*downloaded: garnet 17:28, not in the data folder yet*), after the
+file's theme in the album list, and as a violet ↓ on its thumbnail and in
+**Looked at**. Only the last download counts. The mark goes once the file read
+back has that theme; **forget** drops it when you keep the file as it is.
 
 The button is greyed out when the file already uses that theme, and for an
 album with an HTML description or no description at all.
