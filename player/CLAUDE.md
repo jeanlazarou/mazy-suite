@@ -5,18 +5,20 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 ```bash
-pnpm start          # Dev server (CRA, port 3000)
-pnpm build          # Production build
+pnpm start          # Dev server (Vite, port 3000, opens a browser tab)
+pnpm build          # Production build, into build/
 pnpm build:single-album  # Build of a one-album player: ./data, default.json (MODE_FEATURES in features.js)
+pnpm preview        # Serve build/, with the music from public/music
 pnpm test           # Vitest (single run)
+pnpm lint           # ESLint
 pnpm run format     # Prettier formatting
 ```
 
-This is a Create React App project. No custom webpack config.
+This is a Vite project. It started as Create React App, which is why the output folder is `build/`, `.js` files hold JSX (`vite.config.js` sets the loader) and `global` is defined as `globalThis`. The dev server's port is fixed in `vite.config.js`, so a `PORT` variable is ignored. The music is kept out of the build: `public/music` is not copied to `build/`, because the music is uploaded to the server separately over FTP; `pnpm preview` serves it from `public/` instead.
 
 ## Architecture
 
-React 18 music player application using a hybrid state architecture:
+React 19 music player application using a hybrid state architecture:
 
 - **Recoil** for UI state (atoms in `src/atoms.js`, selectors for derived/async state)
 - **RxJS Subjects** for imperative cross-component communication (commands, track events, options)
