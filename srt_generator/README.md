@@ -36,7 +36,8 @@ uv sync
 
 This creates `.venv` with Python 3.12 and all dependencies (torch is large,
 first sync takes a while). The first run also downloads model weights
-(whisper large-v3 ~3 GB, htdemucs ~300 MB) into `~/.cache`.
+(whisper large-v2 ~3 GB, htdemucs ~300 MB) into `~/.cache`;
+`--second-model large-v3` downloads another 3 GB the first time it is used.
 
 ## Usage
 
@@ -70,7 +71,7 @@ Wrote 40 entries to song.srt
 This draft has signs of a lost alignment:
   - entries 22-36 look collapsed: 15 regions packed into 3.7s around 2:22
   - 26 of 40 regions sit where nothing is sung: 1:30, 1:39, 1:59, 2:01, +22 more
-  Re-running with --second-model (a model trained on your own songs) repairs some of these; see docs/how-it-works.md
+  Re-running with --second-model large-v3 repairs some of these; see docs/how-it-works.md
 ```
 
 Read it as *look here*, not as a verdict — a draft with no warning can still
@@ -86,8 +87,10 @@ independent evidence of *when*, from a pass that is not bound to the lyrics.
 Both drafts are then compared, and the one leaving fewer regions in silence is
 kept, so a song the first pass got right is left alone.
 
-On 34 songs from three albums, it cut regions needing to be re-placed from
-scratch by 53% (270 → 128). Single songs went from 44 re-placed regions to 4,
+On 34 songs from three albums, with `large-v3`, it cut regions needing to be
+re-placed from scratch by 53% (270 → 128). On 38 other songs it cut them by
+52% with `large-v2`, the default model since 2026-12-08, against 29% with
+`large-v3` (see below). Single songs went from 44 re-placed regions to 4,
 and from 25 to 1. It is uneven: on one of the three albums it gained almost
 nothing. And it made one song worse, a song built almost entirely on one
 repeated line: the transcript's lines were matched to the wrong repetitions.
@@ -110,33 +113,61 @@ the lyrics file is matched as digits but sung as *eighty-seven*. Spelling them
 out helps on average, though it made one song worse; see
 [docs/how-it-works.md](docs/how-it-works.md).
 
-## A second model, trained on your voice (`--second-model`)
+## The model: `large-v2`
 
-`--second-model` makes a second draft with a whisper model fine-tuned on your
-own corrected songs, anchored like the first, and keeps whichever draft leaves
-fewer regions in silence — the rule anchoring uses. A tie keeps the `--model`
-draft.
+Since 2026-12-08 the default model is whisper `large-v2`, not the newer
+`large-v3`. Anchored, as every run is by default, it leaves fewer regions to
+re-place and more lines already right, at the same speed:
+
+| anchored | `large-v3` | `large-v2` |
+|---|---|---|
+| re-placed from scratch, 34 songs | 128 | 82 |
+| re-placed from scratch, 38 other songs | 292 | 219 |
+| already right (within 0.25 s), all 72 | 1172 | 1580 |
+
+More lines were already right on all six albums, and fewer re-placed on four
+of them; on the other two the counts were about level. It is not better on
+every song: it breaks a few that `large-v3` gets right, and the other way
+round, which is what `--second-model` is for.
+
+With `--quick` the case is weaker: on the 38 songs, a single pass with
+`large-v2` left more regions to re-place than `large-v3` (459 against 412),
+though still more lines already right (674 against 611). Anchoring helps
+`large-v2` much more. For quick drafts, `--model large-v3` may suit better.
+
+## A second opinion from another model (`--second-model`)
+
+`--second-model` makes a second draft with another model, anchored like the
+first, and keeps whichever draft leaves fewer regions in silence — the rule
+anchoring uses. A tie keeps the `--model` draft.
 
 ```sh
-uv run srt_generator vocals.wav lyrics.txt -o song.srt \
-    --second-model tmp/models/singer-v3.pt
+uv run srt_generator vocals.wav lyrics.txt -o song.srt --second-model large-v3
 ```
 
-The trained model fails on different songs from `large-v3`, and on its own it
-still breaks some songs `large-v3` gets right. That is what makes it a useful
-second opinion, and it helps on different songs from anchoring. On the same
-34 songs, none of them used in training, `singer-v3` cut re-placed regions
-from 128 to 91 on top of anchoring — 66% fewer than a single `--quick` pass
-(270); `singer-v2` gave 96, a difference that is chance from one training
-run to the next. It needs a lyrics file and doubles the time again, to about
-four minutes a song. With `--debug`, the draft that was not kept shows as its own
-lane.
+`large-v2` and `large-v3` fail on different songs, so each is a useful second
+opinion for the other. On the same 72 songs, the pair left 222 regions to
+re-place, against 301 for `large-v2` alone and 420 for `large-v3` alone. Lines
+already right fall slightly against `large-v2` alone (1548 against 1580),
+since the choice looks only at silence. One song was made worse, "Glass Door"
+(0 → 15): the `large-v3` draft lost its lines onto other singing, where a
+count of regions in silence cannot see them.
 
-### Training the model
+It needs a lyrics file and doubles the time, to about four minutes a song,
+so it is best kept for a song whose draft warns of a lost alignment. With
+`--debug`, the draft that was not kept shows as its own lane.
 
-The model file (3 GB) is not in git. It is made from your own corrected songs
-with the tools in `tools/train/`; [docs/training-plan.md](docs/training-plan.md)
-has the method and the measurements.
+### A model trained on your own songs
+
+`--second-model` also takes a whisper checkpoint fine-tuned on your own
+corrected songs, made with the tools in `tools/train/`. This was tried from
+2026-11-14 to 2026-12-04, on up to 109 songs, and a stock model does better:
+as the second model beside `large-v3`, `large-v2` left 79 regions to re-place
+on the 34 songs, against 91–96 for three trained models, with more lines
+already right. A trained model helps only by failing on different songs; on
+the songs it was trained on, it did no better than `large-v3`.
+[docs/training-plan.md](docs/training-plan.md) has the record. The steps are
+kept for completeness; the model file (3 GB) is not in git.
 
 1. One folder per album, with `<name>.wav` (a dry vocal stem) beside
    `<name> - fixed.srt` (the SRT as corrected in player_editor). The stem

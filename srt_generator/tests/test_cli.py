@@ -53,7 +53,7 @@ def test_second_model_draft_is_kept_when_fewer_regions_sit_in_silence(
 ):
     srt, _ = run(
         tmp_path, monkeypatch,
-        {"large-v3": IN_SILENCE, "trained.pt": ON_VOICE},
+        {"large-v2": IN_SILENCE, "trained.pt": ON_VOICE},
         "--second-model", "trained.pt",
     )
 
@@ -63,7 +63,7 @@ def test_second_model_draft_is_kept_when_fewer_regions_sit_in_silence(
 def test_first_model_draft_is_kept_when_it_is_better(tmp_path, monkeypatch):
     srt, _ = run(
         tmp_path, monkeypatch,
-        {"large-v3": ON_VOICE, "trained.pt": IN_SILENCE},
+        {"large-v2": ON_VOICE, "trained.pt": IN_SILENCE},
         "--second-model", "trained.pt",
     )
 
@@ -76,7 +76,7 @@ def test_a_tie_keeps_the_first_model_draft(tmp_path, monkeypatch):
 
     srt, _ = run(
         tmp_path, monkeypatch,
-        {"large-v3": first, "trained.pt": second},
+        {"large-v2": first, "trained.pt": second},
         "--second-model", "trained.pt",
     )
 
@@ -84,10 +84,10 @@ def test_a_tie_keeps_the_first_model_draft(tmp_path, monkeypatch):
 
 
 def test_without_second_model_only_one_model_runs(tmp_path, monkeypatch):
-    srt, transcribed = run(tmp_path, monkeypatch, {"large-v3": IN_SILENCE})
+    srt, transcribed = run(tmp_path, monkeypatch, {"large-v2": IN_SILENCE})
 
     assert "00:00:06,000 --> 00:00:07,000" in srt
-    assert transcribed == ["large-v3"]
+    assert transcribed == ["large-v2"]
 
 
 def test_second_model_needs_a_lyrics_file(tmp_path):
@@ -102,7 +102,7 @@ def test_anchoring_moves_a_draft_onto_what_the_transcript_heard(
     tmp_path, monkeypatch
 ):
     srt, _ = run(
-        tmp_path, monkeypatch, {"large-v3": IN_SILENCE}, heard=HEARD_ON_VOICE
+        tmp_path, monkeypatch, {"large-v2": IN_SILENCE}, heard=HEARD_ON_VOICE
     )
 
     assert "00:00:02,000 -->" in srt
@@ -110,7 +110,7 @@ def test_anchoring_moves_a_draft_onto_what_the_transcript_heard(
 
 def test_quick_skips_the_transcription(tmp_path, monkeypatch):
     srt, transcribed = run(
-        tmp_path, monkeypatch, {"large-v3": IN_SILENCE}, "--quick",
+        tmp_path, monkeypatch, {"large-v2": IN_SILENCE}, "--quick",
         heard=HEARD_ON_VOICE,
     )
 
@@ -121,8 +121,24 @@ def test_quick_skips_the_transcription(tmp_path, monkeypatch):
 def test_each_model_is_anchored_with_its_own_transcript(tmp_path, monkeypatch):
     _, transcribed = run(
         tmp_path, monkeypatch,
-        {"large-v3": ON_VOICE, "trained.pt": IN_SILENCE},
+        {"large-v2": ON_VOICE, "trained.pt": IN_SILENCE},
         "--second-model", "trained.pt",
     )
 
-    assert transcribed == ["large-v3", "trained.pt"]
+    assert transcribed == ["large-v2", "trained.pt"]
+
+
+def test_the_warning_suggests_large_v3_as_the_second_model(
+    tmp_path, monkeypatch, capsys
+):
+    run(tmp_path, monkeypatch, {"large-v2": IN_SILENCE})
+
+    assert "--second-model large-v3" in capsys.readouterr().out
+
+
+def test_with_large_v3_as_the_model_the_warning_suggests_large_v2(
+    tmp_path, monkeypatch, capsys
+):
+    run(tmp_path, monkeypatch, {"large-v3": IN_SILENCE}, "--model", "large-v3")
+
+    assert "--second-model large-v2" in capsys.readouterr().out

@@ -125,7 +125,9 @@ future torch that lifts the ceiling.
 
 ## Forced alignment
 
-Alignment runs through stable-ts over whisper `large-v3`. The lyrics lines are
+Alignment runs through stable-ts over whisper `large-v2` (`large-v3` until
+2026-12-08; see [§ A different stock model:
+`large-v2`](#a-different-stock-model-large-v2)). The lyrics lines are
 joined with newlines and passed with `original_split=True`, which is the
 load-bearing detail: it holds the model to the caller's line breaks, so the
 returned segments correspond one-to-one with the lines in the lyrics file.
@@ -463,7 +465,7 @@ necessary.
 Thirty-eight songs, 1600 regions, three complete albums by one artist, all
 recorded in 2026 and all unprocessed vocal stems — no instruments, no effects
 — so `--mix` was not used and demucs is not involved. Every other setting is
-the shipped default, whisper `large-v3` on CPU. Lyrics were recovered from the
+the shipped default of the time, whisper `large-v3` on CPU. Lyrics were recovered from the
 corrected SRTs with `tools/srt_to_lyrics.py`, and the corrected SRTs are
 ground truth for both the words and the timings.
 
@@ -841,11 +843,12 @@ Wrote 40 entries to song.srt
 This draft has signs of a lost alignment:
   - entries 22-36 look collapsed: 15 regions packed into 3.7s around 2:22
   - 26 of 40 regions sit where nothing is sung: 1:30, 1:39, 1:59, 2:01, +22 more
-  Re-running with --second-model (a model trained on your own songs) repairs some of these; see docs/how-it-works.md
+  Re-running with --second-model large-v3 repairs some of these; see docs/how-it-works.md
 ```
 
 The last line points at whatever this run did not try: running without
-`--quick`, then a trained model.
+`--quick`, then a second model, `large-v3` (or `large-v2` when the run used
+`--model large-v3`).
 
 It is phrased as *look here*, never as *this is fine*, because the silence
 check misses 38% of misplaced regions. A quiet draft can still be wrong.
@@ -1173,30 +1176,67 @@ on and on songs it never heard alike.
 [training-plan.md](training-plan.md#run-3-2026-12-04-109-songs-of-training)
 has the tables.
 
+### A different stock model: `large-v2`
+
+If a trained model helps only by failing on different songs, another stock
+model might do the same with no training at all. `large-v2`, the whisper
+release before `large-v3`, was tried as the second model on the 34 check
+songs, then on its own, then on the 38 corpus songs, every draft anchored:
+
+| re-placed (> 5 s) | `large-v3` | `large-v2` | `large-v2`, then `large-v3` | best trained pair |
+|---|---|---|---|---|
+| 34 check songs | 128 | 82 | 62 | 91 |
+| 38 corpus songs | 292 | 219 | 160 | |
+| already right, all 72 | 1172 | 1580 | 1548 | |
+
+**`large-v2` on its own beats `large-v3`.** More lines are already right on
+all six albums, 35% more overall, and fewer are re-placed on four; on the
+other two it is about level ("Confusing Revenge" 29 against 28, "Chapter 22"
+91 against 81). It rescues songs `large-v3` loses whole — "Rumors Today" 36
+→ 1, "Unspoken Feelings" 29 → 2, "Lost" 20 → 0, "Into Chaos" 11 → 2 — and
+loses some of its own: "Going Circle" 8 → 71, "Whispered Moments" 0 → 11,
+"From Day 1" 2 → 10.
+
+**Anchoring is where it wins.** In a single pass on the 38 songs `large-v2`
+re-placed more than `large-v3`, 459 against 412. Anchoring cut that by 52%
+for `large-v2` and by 29% for `large-v3`. Its transcript gives anchoring more
+to work with: it matched 77% of the lyrics lines on both sets, against 69–71%
+for `large-v3`.
+
+**As a pair, `large-v2` first, the two are the best measured:** 62 and 160
+re-placed. A tie keeps the first model's draft, so the order matters; it was
+chosen on the check songs, where `large-v2` wins most ties ("Touch the Line"
+1 re-placed, where `large-v3` has 11), and the corpus songs agreed, 160
+against 166. The one song the pair makes worse than `large-v2` alone is
+"Glass Door", 0 → 15: `large-v3`'s draft lost its lines onto other singing,
+where a count of regions in silence cannot see them — "Megaphone" again.
+
+So since 2026-12-08 `large-v2` is the default, the warning suggests
+`--second-model large-v3`, and a model trained on the singer is no longer
+recommended: a stock second model does better, for anyone.
+
 ### What to actually do
 
 The practical conclusion, and the thing a user needs rather than a rate:
 
-1. **Run the default.** It aligns, then anchors, in about two minutes a song.
-   On 34 fresh songs that removed 53% of the re-placement work of a single
-   pass. With a model trained on the singer, add `--second-model`: together
-   they removed 64% with `singer-v2` and 66% with `singer-v3`, in about four
-   minutes a song. `--quick` gives the
-   single-pass draft in half the time.
+1. **Run the default.** It aligns with `large-v2`, then anchors, in about
+   two minutes a song. `--quick` gives the single-pass draft in half the
+   time, and with it `--model large-v3` may do better.
 2. **Read the warning.** The tool now says when a draft shows the signatures
    above, and where. Do not judge by the first few lines; a cascade can begin
-   two minutes in.
+   two minutes in. When it warns, re-run with `--second-model large-v3`,
+   about four minutes a song.
 3. **On a song built on one repeated phrase, compare with `--quick`.** That
    is where anchoring can match the wrong repetition and make a draft worse
    ("Touch the Line"), and the warning does not necessarily say so.
-4. **If it is still wrong, stop.** "Into Chaos" and "Unspoken Feelings" are
-   the shape of a song the tool cannot do: the transcript fails where the
-   alignment failed, and neither anchoring nor a trained model changes it.
-   "Still In Debt" was another example until the trained model rescued it.
-   Time such a song by hand
-   rather than re-running with more options. The two worst songs in the
-   corpus also carry its two highest collapsed-run counts, which is a hint
-   about where to give up and not yet a rule — see below.
+4. **If it is still wrong, stop.** Some songs both models lose: "No Invite"
+   (16 re-placed with `large-v3`, 21 with `large-v2`) and "Magazine Her
+   Face" (24 and 14). Time such a song by hand rather than re-running with
+   more options. "Into Chaos" and "Unspoken Feelings" were the examples here
+   until `large-v2` rescued them, so "cannot do" has meant "cannot do with
+   this model". With `large-v3`, the two worst songs in the corpus also
+   carried its two highest collapsed-run counts, which is a hint about where
+   to give up and not yet a rule — see below.
 
 Spelling out digits in the lyrics file before any of this helps on average;
 see the caveat in [§ Digits are a hazard worth knowing

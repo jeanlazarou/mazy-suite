@@ -37,10 +37,11 @@ def build_parser():
     )
     parser.add_argument(
         "--model",
-        default="large-v3",
+        default="large-v2",
         help=(
             "whisper model to use, by name or as a fine-tuned checkpoint "
-            "file from tools/train (default: large-v3)"
+            "file from tools/train (default: large-v2, which places more "
+            "lines right than large-v3 once anchored)"
         ),
     )
     parser.add_argument(
@@ -116,7 +117,7 @@ def build_parser():
         "--second-model",
         metavar="MODEL",
         help=(
-            "experimental: also align with this model (a name, or a "
+            "also align with this model (a name such as large-v3, or a "
             "checkpoint file from tools/train) and keep whichever draft "
             "leaves fewer regions in silence; a tie keeps the --model "
             "draft. Roughly doubles the run. Needs a lyrics file"
@@ -365,10 +366,8 @@ def report_warnings(segments, audio_data, args):
         elif args.quick:
             hint = "Re-running without --quick repairs some of these"
         elif args.second_model is None:
-            hint = (
-                "Re-running with --second-model (a model trained on your "
-                "own songs) repairs some of these"
-            )
+            other = "large-v2" if args.model == "large-v3" else "large-v3"
+            hint = f"Re-running with --second-model {other} repairs some of these"
         else:
             hint = "These regions need placing by hand in player_editor"
 

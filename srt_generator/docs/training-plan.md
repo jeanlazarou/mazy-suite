@@ -1,10 +1,11 @@
 # Plan: teach the aligner one singer's voice
 
-Status: three runs measured, on 26, 78 and 109 songs, and the better-of-two
-rule checked on 34 fresh songs, with and without anchoring; see [Results so
-far](#results-so-far). Step 4 done: the rule ships as `--second-model`
-(2026-11-27), and anchoring is the default since 2026-11-29. `singer-v3`
-replaces `singer-v2` since 2026-12-04. Written 2026-11-13.
+Status: **closed, 2026-12-08.** A stock model does better than any trained
+one: `large-v2` is the default model since then, with `--second-model
+large-v3` for a draft that warns; see [The end: a stock model does
+better](#the-end-a-stock-model-does-better). Three runs were measured, on 26,
+78 and 109 songs. The better-of-two rule this plan led to ships as
+`--second-model` (2026-11-27). Written 2026-11-13.
 
 ## The idea
 
@@ -514,6 +515,28 @@ here, as on songs it never heard.
 **Result:** a trained model helps as a second opinion, and any of the three
 helps about as much. More training data is not, on this evidence, where a
 gain will come from.
+
+### The end: a stock model does better
+
+If a trained model helps only by failing on different songs, a different
+stock model might do as well. `large-v2` was drafted on the 34 check songs
+and the 38 test songs, anchored, and scored like the trained models:
+
+| re-placed (> 5 s) | today's model | better of today's and singer-v3 | better of today's and large-v2 | large-v2 alone | better of large-v2 and today's |
+|---|---|---|---|---|---|
+| 34 check songs | 128 | 91 | 79 | 82 | 62 |
+| already right, 34 check songs | 543 | 577 | 663 | 843 | 793 |
+| 38 test songs | 292 | | | 219 | 160 |
+
+As the second model, `large-v2` beats every trained model, and on its own it
+beats `large-v3` on both sets. Since 2026-12-08 it is the default model, and
+`--second-model large-v3` is the suggestion when a draft warns;
+[how-it-works.md](how-it-works.md#a-different-stock-model-large-v2) has the
+details. The four albums still waiting are not needed for training.
+
+What the plan bought is still in use: the corrected check songs, the
+measuring tools in `tools/train/`, and the better-of-two rule behind
+`--second-model`. The trained models stay in `tmp/models`, out of git.
 
 ## Risks
 
