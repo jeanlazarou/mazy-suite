@@ -4,6 +4,7 @@ from srt_generator.anchor import (
     control_points,
     count_in_silence,
     match_lines,
+    merge_drafts,
     normalise,
     rewarp,
     similarity,
@@ -173,3 +174,62 @@ def test_better_draft_keeps_the_original_on_a_tie():
 
 def test_better_draft_keeps_the_original_without_a_voiced_map():
     assert better_draft([(1.0, 2.0, "a")], [(5.0, 6.0, "a")], None)[1] == "original"
+
+
+def test_merge_leaves_lines_both_drafts_agree_on():
+    voiced = voiced_between(20, [(2.0, 3.0)])
+    kept = [(2.0, 2.8, "a")]
+    other = [(2.5, 3.0, "a")]  # within a second: the same placement
+
+    assert merge_drafts(kept, other, voiced) == (kept, 0)
+
+
+def test_merge_takes_a_block_the_other_draft_puts_on_the_singing():
+    voiced = voiced_between(20, [(2.0, 3.0), (10.0, 13.0)])
+    kept = [(2.0, 2.8, "a"), (5.0, 5.5, "b"), (6.0, 6.5, "c"), (12.0, 12.8, "d")]
+    other = [(2.0, 2.8, "a"), (10.0, 10.5, "b"), (11.0, 11.5, "c"), (12.0, 12.8, "d")]
+
+    merged, taken = merge_drafts(kept, other, voiced)
+
+    assert taken == 2
+    assert merged == [kept[0], other[1], other[2], kept[3]]
+
+
+def test_merge_keeps_a_block_that_is_no_worse():
+    voiced = voiced_between(20, [(2.0, 3.0), (10.0, 11.0)])
+    kept = [(2.0, 2.8, "a"), (5.0, 5.5, "b")]       # line b in silence
+    other = [(2.0, 2.8, "a"), (8.0, 8.5, "b")]      # line b in silence too
+
+    assert merge_drafts(kept, other, voiced) == (kept, 0)
+
+
+def test_merge_on_a_tie_takes_the_draft_covering_more_singing():
+    voiced = voiced_between(20, [(2.0, 3.0), (10.0, 11.0)])
+    kept = [(2.0, 2.8, "a"), (9.0, 10.1, "b")]      # barely touches the singing
+    other = [(2.0, 2.8, "a"), (10.1, 10.9, "b")]    # all of it singing
+
+    merged, taken = merge_drafts(kept, other, voiced)
+
+    assert taken == 1
+    assert merged[1] == other[1]
+
+
+def test_merge_sees_a_collapsed_run_as_bad_even_on_the_singing():
+    # the other draft has fewer regions in silence, but piles lines b-e at
+    # the minimum length, packed end to end: a lost alignment
+    voiced = voiced_between(30, [(2.0, 3.0), (10.0, 11.0), (12.0, 13.0), (14.0, 15.0)])
+    kept = [(2.0, 2.8, "a"), (5.0, 5.5, "b"), (12.0, 12.5, "c"),
+            (14.0, 14.5, "d"), (18.0, 18.5, "e")]
+    other = [(2.0, 2.8, "a"), (10.0, 10.2, "b"), (10.22, 10.42, "c"),
+             (10.44, 10.64, "d"), (10.66, 10.86, "e")]
+
+    assert merge_drafts(kept, other, voiced) == (kept, 0)
+
+
+def test_merge_never_changes_the_order_of_the_lines():
+    # the other draft puts line b on singing, but before line a
+    voiced = voiced_between(20, [(1.0, 1.5), (5.0, 6.0)])
+    kept = [(5.0, 5.8, "a"), (9.0, 9.5, "b")]
+    other = [(5.0, 5.8, "a"), (1.0, 1.4, "b")]
+
+    assert merge_drafts(kept, other, voiced) == (kept, 0)

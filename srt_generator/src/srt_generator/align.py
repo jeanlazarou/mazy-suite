@@ -139,8 +139,13 @@ def transcribe(audio, model_name, device, language):
 
     Word accuracy on songs is rough; the point is usable timings.
     """
+    import torch
+
     model = load_model(model_name, device)
 
+    # where a greedy decode fails its checks whisper samples at random; a
+    # fixed seed gives the same song the same transcript on every run
+    torch.manual_seed(0)
     result = model.transcribe(audio, language=language, vad=True)
 
     return [

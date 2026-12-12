@@ -38,3 +38,25 @@ def test_mismatch_message_names_both_counts():
 
 def test_empty_alignment_of_empty_lyrics_is_not_a_mismatch():
     assert pair_with_lyrics([], []) == []
+
+
+def test_transcribe_gives_the_same_transcript_on_every_run(monkeypatch):
+    # a model that samples, as whisper does when a greedy decode fails
+    from types import SimpleNamespace
+
+    import torch
+
+    from srt_generator import align
+
+    class Sampling:
+        def transcribe(self, audio, language, vad):
+            start = float(torch.rand(1))
+            return SimpleNamespace(
+                segments=[SimpleNamespace(start=start, end=start + 1, text="la")]
+            )
+
+    monkeypatch.setattr(align, "load_model", lambda name, device: Sampling())
+
+    first = align.transcribe(None, "large-v2", "cpu", "en")
+    torch.rand(5)  # whatever ran in between
+    assert align.transcribe(None, "large-v2", "cpu", "en") == first

@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 928 420" width="928" height="420" role="img" aria-label="The three kinds of run. --quick: alignment, then trim and tidy, about 45 seconds a song. Default: alignment, a free transcription, matching and re-warp, then the draft with fewer regions in silence is kept, both drafts are trimmed and tidied, and the kept one takes from the other each block of lines the other places better, about two minutes. --second-model: two default runs with two models, and the draft with fewer regions in silence is kept, a tie keeping the --model draft, about four minutes.">
+  <title>The three kinds of run</title>
+  <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#5A6B73"/></marker></defs>
+  <rect x="0" y="0" width="928" height="420" fill="#F1F3F2"/>
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#121A20">
+    <text x="214.0" y="34" text-anchor="middle" fill="#5A6B73">1 alignment</text>
+    <text x="334.0" y="34" text-anchor="middle" fill="#5A6B73">2 transcript</text>
+    <text x="460.0" y="34" text-anchor="middle" fill="#5A6B73">3–4 re-warp</text>
+    <text x="588.0" y="34" text-anchor="middle" fill="#5A6B73">5 keep one</text>
+    <text x="702.0" y="34" text-anchor="middle" fill="#5A6B73">6 trim</text>
+    <text x="806.0" y="34" text-anchor="middle" fill="#5A6B73">7 merge</text>
+    <text x="886.0" y="34" text-anchor="middle" fill="#5A6B73">out</text>
+    <text x="24" y="88" font-size="13">--quick</text>
+    <text x="24" y="106" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#5A6B73">about 45 s a song</text>
+    <rect x="160" y="70.0" width="108" height="44" fill="#FFFFFF" stroke="#B3BFBE"/>
+    <text x="214.0" y="88.0" text-anchor="middle" fill="#121A20">alignment</text>
+    <text x="214.0" y="104.0" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#5A6B73">lyrics forced on</text>
+    <line x1="268" y1="92" x2="654" y2="92" stroke="#5A6B73" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#ar)"/>
+    <text x="462.0" y="84" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif" fill="#5A6B73">no second pass</text>
+    <rect x="656" y="70.0" width="92" height="44" fill="#FFFFFF" stroke="#B3BFBE"/>
+    <text x="702.0" y="88.0" text-anchor="middle" fill="#121A20">trim, tidy</text>
+    <text x="702.0" y="104.0" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#5A6B73">edges, 5 s cap</text>
+    <line x1="748" y1="92" x2="862" y2="92" stroke="#5A6B73" stroke-width="1.3" marker-end="url(#ar)"/>
+    <rect x="864" y="70.0" width="44" height="44" fill="#E6EAE9" stroke="#B3BFBE"/>
+    <text x="886.0" y="88.0" text-anchor="middle" fill="#121A20">.srt</text>
+    <text x="24" y="208" font-size="13">default</text>
+    <text x="24" y="226" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#5A6B73">about 2 min a song</text>
+    <rect x="160" y="190.0" width="108" height="44" fill="#FFFFFF" stroke="#B3BFBE"/>
+    <text x="214.0" y="208.0" text-anchor="middle" fill="#121A20">alignment</text>
+    <text x="214.0" y="224.0" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#5A6B73">lyrics forced on</text>
+    <line x1="268" y1="212" x2="278" y2="212" stroke="#5A6B73" stroke-width="1.3" marker-end="url(#ar)"/>
+    <rect x="280" y="190.0" width="108" height="44" fill="#FFFFFF" stroke="#B3BFBE"/>
+    <text x="334.0" y="208.0" text-anchor="middle" fill="#121A20">transcription</text>
+    <text x="334.0" y="224.0" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#5A6B73">free, no lyrics</text>
+    <line x1="388" y1="212" x2="398" y2="212" stroke="#5A6B73" stroke-width="1.3" marker-end="url(#ar)"/>
+    <rect x="400" y="190.0" width="120" height="44" fill="#FFFFFF" stroke="#B3BFBE"/>
+    <text x="460.0" y="208.0" text-anchor="middle" fill="#121A20">match, re-warp</text>
+    <text x="460.0" y="224.0" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#5A6B73">onto control points</text>
+    <line x1="520" y1="212" x2="530" y2="212" stroke="#5A6B73" stroke-width="1.3" marker-end="url(#ar)"/>
+    <rect x="532" y="190.0" width="112" height="44" fill="#DCEDEE" stroke="#136B77"/>
+    <text x="588.0" y="208.0" text-anchor="middle" fill="#136B77">keep one draft</text>
+    <text x="588.0" y="224.0" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#5A6B73">fewer in silence</text>
+    <line x1="644" y1="212" x2="654" y2="212" stroke="#5A6B73" stroke-width="1.3" marker-end="url(#ar)"/>
+    <rect x="656" y="190.0" width="92" height="44" fill="#FFFFFF" stroke="#B3BFBE"/>
+    <text x="702.0" y="208.0" text-anchor="middle" fill="#121A20">trim, tidy</text>
+    <text x="702.0" y="224.0" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#5A6B73">both drafts</text>
+    <line x1="748" y1="212" x2="758" y2="212" stroke="#5A6B73" stroke-width="1.3" marker-end="url(#ar)"/>
+    <rect x="760" y="190.0" width="92" height="44" fill="#DCEDEE" stroke="#136B77"/>
+    <text x="806.0" y="208.0" text-anchor="middle" fill="#136B77">merge</text>
+    <text x="806.0" y="224.0" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#5A6B73">block by block</text>
+    <line x1="852" y1="212" x2="862" y2="212" stroke="#5A6B73" stroke-width="1.3" marker-end="url(#ar)"/>
+    <rect x="864" y="190.0" width="44" height="44" fill="#E6EAE9" stroke="#B3BFBE"/>
+    <text x="886.0" y="208.0" text-anchor="middle" fill="#121A20">.srt</text>
+    <path d="M 214.0 190.0 V 172.0 H 588.0 V 188.0" fill="none" stroke="#5A6B73" stroke-width="1.3" marker-end="url(#ar)"/>
+    <text x="394.0" y="167.0" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif" fill="#5A6B73">the first pass is a candidate too</text>
+    <path d="M 588.0 234.0 V 252.0 H 806.0 V 236.0" fill="none" stroke="#5A6B73" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#ar)"/>
+    <text x="697.0" y="268.0" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif" fill="#5A6B73">the other draft gives the blocks it places better</text>
+    <text x="24" y="330" font-size="13">--second-model</text>
+    <text x="24" y="348" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#5A6B73">about 4 min a song</text>
+    <rect x="160" y="304" width="360" height="26" fill="#FFFFFF" stroke="#B3BFBE"/>
+    <text x="170" y="321">a default run with --model</text>
+    <text x="510" y="321" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif" fill="#5A6B73">large-v2, the default</text>
+    <line x1="520" y1="317" x2="530" y2="326" stroke="#5A6B73" stroke-width="1.3" marker-end="url(#ar)"/>
+    <rect x="160" y="340" width="360" height="26" fill="#FFFFFF" stroke="#B3BFBE"/>
+    <text x="170" y="357">a default run with --second-model</text>
+    <text x="510" y="357" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif" fill="#5A6B73">for example large-v3</text>
+    <line x1="520" y1="353" x2="530" y2="342" stroke="#5A6B73" stroke-width="1.3" marker-end="url(#ar)"/>
+    <rect x="532" y="312.0" width="112" height="44" fill="#DCEDEE" stroke="#136B77"/>
+    <text x="588.0" y="330.0" text-anchor="middle" fill="#136B77">keep one draft</text>
+    <text x="588.0" y="346.0" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#5A6B73">a tie keeps --model</text>
+    <line x1="644" y1="334" x2="862" y2="334" stroke="#5A6B73" stroke-width="1.3" marker-end="url(#ar)"/>
+    <text x="702.0" y="328" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif" font-size="10" fill="#5A6B73">already trimmed</text>
+    <rect x="864" y="312.0" width="44" height="44" fill="#E6EAE9" stroke="#B3BFBE"/>
+    <text x="886.0" y="330.0" text-anchor="middle" fill="#121A20">.srt</text>
+    <circle r="5" fill="#A96A06" stroke="#FFFFFF" stroke-width="1.5" cx="886.0" cy="114.0"><animate attributeName="cx" dur="15.0s" repeatCount="indefinite" keyTimes="0.0000;0.1400;0.1433;0.1500;0.1533;1.0000" values="160.0;268.0;656.0;748.0;886.0;886.0"/><animate attributeName="cy" dur="15.0s" repeatCount="indefinite" keyTimes="0.0000;0.1400;0.1433;0.1500;0.1533;1.0000" values="114.0;114.0;114.0;114.0;114.0;114.0"/><animate attributeName="opacity" dur="15.0s" repeatCount="indefinite" keyTimes="0.0000;0.9733;0.9933;1.0000" values="1;1;0;1"/></circle>
+    <circle r="5" fill="#A96A06" stroke="#FFFFFF" stroke-width="1.5" cx="886.0" cy="234.0"><animate attributeName="cx" dur="15.0s" repeatCount="indefinite" keyTimes="0.0000;0.1400;0.3333;0.3400;0.3467;0.3533;0.3567;0.3600;1.0000" values="160.0;268.0;388.0;520.0;644.0;748.0;852.0;886.0;886.0"/><animate attributeName="cy" dur="15.0s" repeatCount="indefinite" keyTimes="0.0000;0.1400;0.3333;0.3400;0.3467;0.3533;0.3567;0.3600;1.0000" values="234.0;234.0;234.0;234.0;234.0;234.0;234.0;234.0;234.0"/><animate attributeName="opacity" dur="15.0s" repeatCount="indefinite" keyTimes="0.0000;0.9733;0.9933;1.0000" values="1;1;0;1"/></circle>
+    <circle r="5" fill="#A96A06" stroke="#FFFFFF" stroke-width="1.5" cx="886.0" cy="356.0"><animate attributeName="cx" dur="15.0s" repeatCount="indefinite" keyTimes="0.0000;0.3833;0.3867;0.7700;0.7767;0.7800;1.0000" values="160.0;520.0;160.0;520.0;644.0;886.0;886.0"/><animate attributeName="cy" dur="15.0s" repeatCount="indefinite" keyTimes="0.0000;0.3833;0.3867;0.7700;0.7767;0.7800;1.0000" values="330.0;330.0;366.0;366.0;356.0;356.0;356.0"/><animate attributeName="opacity" dur="15.0s" repeatCount="indefinite" keyTimes="0.0000;0.9733;0.9933;1.0000" values="1;1;0;1"/></circle>
+    <text x="24" y="400" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#5A6B73">real time</text>
+    <line x1="160" y1="396" x2="908" y2="396" stroke="#B3BFBE"/>
+    <line x1="160.0" y1="392" x2="160.0" y2="400" stroke="#B3BFBE"/><text x="160.0" y="388" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif" font-size="10" fill="#5A6B73">0 min</text>
+    <line x1="347.0" y1="392" x2="347.0" y2="400" stroke="#B3BFBE"/><text x="347.0" y="388" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif" font-size="10" fill="#5A6B73">1 min</text>
+    <line x1="534.0" y1="392" x2="534.0" y2="400" stroke="#B3BFBE"/><text x="534.0" y="388" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif" font-size="10" fill="#5A6B73">2 min</text>
+    <line x1="721.0" y1="392" x2="721.0" y2="400" stroke="#B3BFBE"/><text x="721.0" y="388" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif" font-size="10" fill="#5A6B73">3 min</text>
+    <line x1="908.0" y1="392" x2="908.0" y2="400" stroke="#B3BFBE"/><text x="908.0" y="388" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif" font-size="10" fill="#5A6B73">4 min</text>
+    <rect x="160" y="393" width="748" height="6" fill="#A96A06" fill-opacity="0.5"><animate attributeName="width" dur="15.0s" repeatCount="indefinite" keyTimes="0.0000;0.8000;0.9867;1.0000" values="0.0;748.0;748.0;0.0"/></rect>
+  </g>
+</svg>

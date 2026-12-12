@@ -14,13 +14,14 @@ def stem():
     return audio
 
 
-def run(tmp_path, monkeypatch, drafts, *flags, heard=()):
+def run(tmp_path, monkeypatch, drafts, *flags, heard=(),
+        lines=("first line", "second line")):
     """Run the CLI with a fake aligner returning drafts[model], and a fake
     transcriber hearing `heard`; returns (srt text, models transcribed)."""
     audio = tmp_path / "song.wav"
     audio.write_bytes(b"")
     lyrics = tmp_path / "song.txt"
-    lyrics.write_text("first line\nsecond line\n", encoding="utf-8")
+    lyrics.write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
     output = tmp_path / "song.srt"
     transcribed = []
 
@@ -106,6 +107,24 @@ def test_anchoring_moves_a_draft_onto_what_the_transcript_heard(
     )
 
     assert "00:00:02,000 -->" in srt
+
+
+def test_anchoring_merges_in_the_lines_the_other_draft_places_better(
+    tmp_path, monkeypatch, capsys
+):
+    # one region in silence each, so the first pass is kept: its line one is
+    # on the singing, and the re-warp's line three is
+    srt, _ = run(
+        tmp_path, monkeypatch,
+        {"large-v2": [(2.0, 2.4), (2.6, 3.0), (8.0, 8.4)]},
+        heard=[(0.2, 0.6, "line one"), (2.6, 3.0, "line two"),
+               (3.2, 3.6, "line three")],
+        lines=("line one", "line two", "line three"),
+    )
+
+    assert "00:00:02,000 --> 00:00:02,400" in srt
+    assert "00:00:03,200 --> 00:00:03,600" in srt
+    assert "took 1 line from the anchored ones" in capsys.readouterr().out
 
 
 def test_quick_skips_the_transcription(tmp_path, monkeypatch):

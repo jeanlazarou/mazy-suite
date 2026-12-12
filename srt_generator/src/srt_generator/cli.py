@@ -234,8 +234,9 @@ def make_draft(audio_data, lines, model_name, device, args, max_duration):
     """One finished draft from one model.
 
     Aligned to the lyrics (or transcribed when there are none), anchored
-    unless --quick, trimmed and made legal. Returns (segments, stages,
-    failed, heard, matched).
+    unless --quick, trimmed and made legal; when anchored, the first pass and
+    the re-warp are merged block by block. Returns (segments, stages, failed,
+    heard, matched).
     """
     from .align import (
         LyricsCountMismatch,
@@ -248,6 +249,7 @@ def make_draft(audio_data, lines, model_name, device, args, max_duration):
     failed = set()
     heard = None
     matched = []
+    other = None
 
     if lines is not None:
         try:
@@ -269,43 +271,60 @@ def make_draft(audio_data, lines, model_name, device, args, max_duration):
 
             rewarped, used = anchor_segments(segments, lines, heard)
             matched = control_points(segments, lines, heard)
+            stages.append(("anchored", list(rewarped)))
 
-            # anchoring helps some songs and harms others, so keep the
-            # draft that leaves fewer regions sitting in silence
-            segments, kept = better_draft(
-                segments, rewarped, voiced_frames(audio_data, args.trim_db)
-            )
-
-            if kept == "anchored":
-                stages.append(("anchored", list(segments)))
-
-            print(
-                f"Matched {used}/{len(lines)} lines to the transcript; "
-                f"kept the {kept} timings"
-            )
+            # anchoring helps some songs and harms others: the draft with
+            # fewer regions in silence is kept, and the other one can still
+            # give it the blocks of lines it places better
+            voiced = voiced_frames(audio_data, args.trim_db)
+            first = segments
+            segments, kept = better_draft(first, rewarped, voiced)
+            other = rewarped if kept == "original" else first
     else:
         print("Transcribing (no lyrics file given, expect rough words)...")
         segments = transcribe(audio_data, model_name, device, args.language)
 
-    if not args.no_trim:
+    def trim(draft):
+        if args.no_trim:
+            return draft
+
         from .trim import trim_segments
 
-        segments = trim_segments(
+        return trim_segments(
             audio_data,
-            segments,
+            draft,
             threshold_db=args.trim_db,
             min_duration=args.min_duration,
             max_gap=args.max_gap,
             max_duration=max_duration,
         )
 
-        stages.append(("trimmed", list(segments)))
+    def tidy(draft):
+        return postprocess(
+            draft,
+            min_duration=args.min_duration,
+            max_duration=max_duration,
+        )
 
-    segments = postprocess(
-        segments,
-        min_duration=args.min_duration,
-        max_duration=max_duration,
-    )
+    segments = trim(segments)
+    if not args.no_trim:
+        stages.append(("trimmed", list(segments)))
+    segments = tidy(segments)
+
+    if other is not None:
+        from .anchor import merge_drafts
+
+        segments, taken = merge_drafts(
+            segments, tidy(trim(other)), voiced, args.min_duration
+        )
+        segments = tidy(segments)
+        unkept = "original" if kept == "anchored" else "anchored"
+        print(
+            f"Matched {used}/{len(lines)} lines to the transcript; kept the "
+            f"{kept} timings and took {taken} line{'' if taken == 1 else 's'} "
+            f"from the {unkept} ones"
+        )
+
     stages.append(("final", list(segments)))
 
     return segments, stages, failed, heard, matched
@@ -315,8 +334,8 @@ def keep_better(first, second, audio_data, args):
     """Of the --model and --second-model drafts, the one with fewer regions
     in silence; a tie keeps the --model draft.
 
-    The judgement anchoring makes between its two drafts. The draft not
-    kept goes into the debug timeline as its own lane.
+    The first judgement anchoring makes between its two drafts. The draft
+    not kept goes into the debug timeline as its own lane.
     """
     from .anchor import count_in_silence
     from .trim import voiced_frames

@@ -21,6 +21,7 @@ from difflib import SequenceMatcher
 
 GAP_PENALTY = -0.2  # cost of leaving a line or a heard segment unmatched
 MIN_SCORE = 0.45  # below this a text match is not evidence of anything
+AGREE = 1.0  # seconds: two drafts starting a line this close place it alike
 
 
 def normalise(text):
@@ -188,6 +189,74 @@ def better_draft(original, rewarped, voiced):
         return rewarped, "anchored"
 
     return original, "original"
+
+
+def merge_drafts(kept, other, voiced, min_duration=0.2, min_gap=0.02,
+                 agree=AGREE):
+    """Take from the other draft each block of lines it places better.
+
+    Both are finished drafts of the same lyrics, one region per line. Lines
+    the two start within `agree` seconds of each other are left alone; each
+    run of lines between two such lines is a block, judged as a whole. The
+    draft with fewer bad regions in the block wins it, a region being bad
+    when it sits in silence or in a collapsed run; on a tie, the draft whose
+    regions cover more singing. A block only moves when it fits between its
+    neighbours, so the order of the lines never changes.
+
+    Returns (segments, number of lines taken from other).
+    """
+    from .diagnose import collapsed_runs, regions_in_silence
+    from .trim import FRAME
+
+    if voiced is None or len(kept) != len(other):
+        return kept, 0
+
+    def bad(draft):
+        found = set(regions_in_silence(draft, voiced, FRAME))
+        for run in collapsed_runs(draft, min_duration, min_gap):
+            found.update(run)
+        return found
+
+    def singing(region):
+        first = max(int(region[0] / FRAME), 0)
+        last = min(int(region[1] / FRAME) + 1, len(voiced))
+        return voiced[first:last].mean() if last > first else 0.0
+
+    bad_kept, bad_other = bad(kept), bad(other)
+    room = min_duration + min_gap
+    merged, taken = list(kept), 0
+    i = 0
+
+    while i < len(kept):
+        if abs(kept[i][0] - other[i][0]) <= agree:
+            i += 1
+            continue
+
+        j = i
+        while j + 1 < len(kept) and abs(kept[j + 1][0] - other[j + 1][0]) > agree:
+            j += 1
+
+        block = range(i, j + 1)
+        faults = sum(k in bad_kept for k in block), sum(k in bad_other for k in block)
+
+        if faults[0] == faults[1]:
+            # half a region more of singing, so a near tie stays with kept
+            better = (sum(singing(other[k]) for k in block)
+                      > sum(singing(kept[k]) for k in block) + 0.5)
+        else:
+            better = faults[1] < faults[0]
+
+        fits = (i == 0 or other[i][0] >= kept[i - 1][0] + room) and (
+            j + 1 == len(kept) or other[j][0] <= kept[j + 1][0] - room
+        )
+
+        if better and fits:
+            merged[i : j + 1] = other[i : j + 1]
+            taken += j - i + 1
+
+        i = j + 1
+
+    return merged, taken
 
 
 def anchor_segments(segments, lyrics_lines, heard, min_score=MIN_SCORE):
