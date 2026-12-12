@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from svg import AMBER, INK, MONO, MUTED, PAPER, RULE, SANS, TEAL, Clock, arrow_marker  # noqa: E402
 
-W, H = 928, 420
+W, H = 928, 452
 SCALE = 20.0  # real seconds per second of animation
 clock = Clock(loop=15.0)
 
@@ -25,7 +25,7 @@ COLS = {  # x, width
 }
 BOX_H = 44
 ROWS = {"quick": 92, "default": 212, "second": 334}  # box centre y
-CLOCK_Y = 396
+CLOCK_Y = 428
 
 
 def left(col):
@@ -76,8 +76,9 @@ def draw():
         'Default: alignment, a free transcription, matching and re-warp, then the draft with fewer regions in '
         'silence is kept, both drafts are trimmed and tidied, and the kept one takes from the other each block '
         'of lines the other places better, about two minutes. --second-model: two default runs with two '
-        'models, and the draft with fewer regions in silence is kept, a tie keeping the --model draft, about '
-        'four minutes.">')
+        'models, then the draft with fewer regions in silence is kept, a tie keeping the --model draft, and '
+        'it takes from the other model\'s draft each block of lines that one places better, about four '
+        'minutes.">')
     add('  <title>The three kinds of run</title>')
     add(f'  {arrow_marker()}')
     add(f'  <rect x="0" y="0" width="{W}" height="{H}" fill="{PAPER}"/>')
@@ -138,10 +139,17 @@ def draw():
             f'fill="{MUTED}">{sub}</text>')
         arrow(right("warp"), top + 13, left("keep"), y + (-8 if top < y else 8))
     box("keep", y, "keep one draft", "a tie keeps --model", fill="#DCEDEE", stroke=TEAL, ink=TEAL)
-    arrow(right("keep"), y, left("srt"), y)
+    arrow(right("keep"), y, left("merge"), y)
     add(f'    <text x="{centre("trim")}" y="{y - 6}" text-anchor="middle" font-family="{SANS}" font-size="10" '
         f'fill="{MUTED}">already trimmed</text>')
+    box("merge", y, "merge", "block by block", fill="#DCEDEE", stroke=TEAL, ink=TEAL)
+    arrow(right("merge"), y, left("srt"), y)
     box("srt", y, ".srt", "", fill="#E6EAE9")
+    bottom = y + BOX_H / 2  # the other model's draft goes on to the merge
+    add(f'    <path d="M {centre("keep")} {bottom} V {bottom + 18} H {centre("merge")} V {bottom + 2}" fill="none" '
+        f'stroke="{MUTED}" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#ar)"/>')
+    add(f'    <text x="{(centre("keep") + centre("merge")) / 2}" y="{bottom + 34}" text-anchor="middle" '
+        f'font-family="{SANS}" fill="{MUTED}">the other model gives the blocks it places better</text>')
 
     # the dots, along the bottom edge of each row, at the speed of a real run
     yq, yd, ys = (ROWS[k] + BOX_H / 2 for k in ("quick", "default", "second"))
@@ -152,7 +160,7 @@ def draw():
          (107, right("merge"), yd), (108, centre("srt"), yd)])
     a, b = ROWS["second"] - 4, ROWS["second"] + 32
     dot([(0, left("align"), a), (115, right("warp"), a), (116, left("align"), b),
-         (231, right("warp"), b), (233, right("keep"), ys), (234, centre("srt"), ys)])
+         (231, right("warp"), b), (233, right("keep"), ys), (234, right("merge"), ys), (235, centre("srt"), ys)])
 
     # a clock for the real time the dots stand for
     add(f'    <text x="24" y="{CLOCK_Y + 4}" font-family="{SANS}" font-size="12" fill="{MUTED}">real time</text>')

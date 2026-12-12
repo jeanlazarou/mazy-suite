@@ -118,9 +118,10 @@ def build_parser():
         metavar="MODEL",
         help=(
             "also align with this model (a name such as large-v3, or a "
-            "checkpoint file from tools/train) and keep whichever draft "
-            "leaves fewer regions in silence; a tie keeps the --model "
-            "draft. Roughly doubles the run. Needs a lyrics file"
+            "checkpoint file from tools/train) and merge the two drafts: "
+            "the one with fewer regions in silence is kept, a tie keeping "
+            "the --model draft, and the other gives it each block of lines "
+            "it places better. Roughly doubles the run. Needs a lyrics file"
         ),
     )
     parser.add_argument(
@@ -203,7 +204,7 @@ def main(argv=None):
             audio_data, lines, args.second_model, whisper_device, args,
             max_duration,
         )
-        draft = keep_better(draft, second, audio_data, args)
+        draft = merge_models(draft, second, audio_data, args, max_duration)
 
     segments, stages, failed, heard_segments, matched = draft
 
@@ -330,31 +331,46 @@ def make_draft(audio_data, lines, model_name, device, args, max_duration):
     return segments, stages, failed, heard, matched
 
 
-def keep_better(first, second, audio_data, args):
-    """Of the --model and --second-model drafts, the one with fewer regions
-    in silence; a tie keeps the --model draft.
+def merge_models(first, second, audio_data, args, max_duration):
+    """The --model and --second-model drafts, merged as anchoring merges its
+    own two: the one with fewer regions in silence is kept, a tie keeping the
+    --model draft, and the other gives it each block of lines it places
+    better.
 
-    The first judgement anchoring makes between its two drafts. The draft
-    not kept goes into the debug timeline as its own lane.
+    In the debug timeline both models' drafts get a lane, and "final" is the
+    merge.
     """
-    from .anchor import count_in_silence
+    from .anchor import count_in_silence, merge_drafts
     from .trim import voiced_frames
 
     voiced = voiced_frames(audio_data, args.trim_db)
     silent = [count_in_silence(draft[0], voiced) for draft in (first, second)]
+    names = [Path(name).name for name in (args.model, args.second_model)]
 
     if silent[1] < silent[0]:
-        kept, other, name = second, first, args.second_model
+        kept, other = second, first
+        unkept, name = names
     else:
-        kept, other, name = first, second, args.model
+        kept, other = first, second
+        name, unkept = names
 
-    print(
-        f"Kept the {Path(name).name} draft: {min(silent)} of {len(kept[0])} "
-        f"regions in silence against {max(silent)}"
+    segments, taken = merge_drafts(
+        kept[0], other[0], voiced, args.min_duration
     )
-    kept[1].append(("not kept", list(other[0])))
+    segments = postprocess(
+        segments, min_duration=args.min_duration, max_duration=max_duration
+    )
+    print(
+        f"Kept the {name} draft ({min(silent)} of {len(kept[0])} regions in "
+        f"silence against {max(silent)}) and took {taken} "
+        f"line{'' if taken == 1 else 's'} from the {unkept} one"
+    )
 
-    return kept
+    stages = [(name if label == "final" else label, lane)
+              for label, lane in kept[1]]
+    stages += [(unkept, list(other[0])), ("final", list(segments))]
+
+    return (segments, stages) + kept[2:]
 
 
 def report_warnings(segments, audio_data, args):

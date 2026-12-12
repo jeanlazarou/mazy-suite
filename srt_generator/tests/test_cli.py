@@ -84,6 +84,24 @@ def test_a_tie_keeps_the_first_model_draft(tmp_path, monkeypatch):
     assert "00:00:02,000 --> 00:00:02,500" in srt
 
 
+def test_the_second_model_gives_the_lines_it_places_better(
+    tmp_path, monkeypatch, capsys
+):
+    # one region in silence each, so the first model's draft is kept: its
+    # line one is on the singing, and the second model's line three is
+    srt, _ = run(
+        tmp_path, monkeypatch,
+        {"large-v2": [(2.0, 2.4), (2.6, 3.0), (8.0, 8.4)],
+         "trained.pt": [(0.2, 0.6), (2.6, 3.0), (3.2, 3.6)]},
+        "--second-model", "trained.pt",
+        lines=("line one", "line two", "line three"),
+    )
+
+    assert "00:00:02,000 --> 00:00:02,400" in srt
+    assert "00:00:03,200 --> 00:00:03,600" in srt
+    assert "took 1 line from the trained.pt one" in capsys.readouterr().out
+
+
 def test_without_second_model_only_one_model_runs(tmp_path, monkeypatch):
     srt, transcribed = run(tmp_path, monkeypatch, {"large-v2": IN_SILENCE})
 

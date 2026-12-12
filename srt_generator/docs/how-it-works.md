@@ -93,8 +93,9 @@ re-warp, then the draft with fewer regions in silence is kept, both drafts
 are trimmed and tidied, and the kept one takes from the other each block of
 lines the other places better, about two minutes. --second-model: two default
 runs, one per model, then the draft with fewer regions in silence is kept, a
-tie keeping the --model draft, about four minutes. A dot crosses each row at
-the speed of a real run.](images/runs.svg)
+tie keeping the --model draft, and it takes from the other model's draft each
+block of lines that one places better, about four minutes. A dot crosses each
+row at the speed of a real run.](images/runs.svg)
 
 The audio is decoded exactly once. The same float array feeds the aligner and
 the trimmer, so the energy gate measures the identical samples the alignment
@@ -376,8 +377,9 @@ measured against them ([§ Reproducibility](#reproducibility) has why).
 The tool changed while it was being measured: until 2026-11-29 a run was one
 pass, what `--quick` gives today; until 2026-12-08 the model was `large-v3`;
 until v1.4.0 (2026-12-11) anchoring kept one draft whole and its transcript
-could differ from one run to the next. Each figure below says which runs it
-compares.
+could differ from one run to the next; until v1.5.0 (2026-12-12)
+`--second-model` kept one of the two models' drafts whole. Each figure below
+says which runs it compares.
 
 ### Difficulty is per song, and cannot be predicted
 
@@ -585,8 +587,12 @@ It is right far more often than not, and it is not reliable:
 
 ### Merging the two drafts
 
-Until v1.4.0 the kept draft was kept whole. Taking each line from whichever
-draft has it right looks better, and on paper it is. A run cannot see which
+Until v1.4.0 the kept draft was kept whole. The tool now merges in two
+places, with one rule: every default run merges its first pass and its
+re-warp (since v1.4.0), and `--second-model` merges the two models' finished
+drafts (since v1.5.0, [§ The
+model](#the-model-large-v2-and-a-second-opinion-from-large-v3)). Taking each
+line from whichever draft has it right looks better, and on paper it is. A run cannot see which
 draft has a line right, though; it can only judge a region by the audio under
 it, using the warning's two fingerprints: whether it sits in silence, and
 whether it belongs to a collapsed run.
@@ -674,11 +680,11 @@ training, and it turned out better on its own too. It was chosen on
 2026-12-08 with the default runs of the time; the figures here are the
 default runs of v1.4.0 on the 72 songs, and say the same:
 
-| re-placed (> 5 s) | `large-v3` | `large-v2` | `large-v2`, then `large-v3` |
+| re-placed (> 5 s) | `large-v3` | `large-v2` | `large-v2`, `--second-model large-v3` |
 |---|---|---|---|
-| 34 check songs | 70 | 49 | 37 |
-| 38 test songs | 141 | 94 | 89 |
-| already right, all 72 | 1284 | 1726 | 1670 |
+| 34 check songs | 70 | 49 | 32 |
+| 38 test songs | 141 | 94 | 68 |
+| already right, all 72 | 1284 | 1726 | 1724 |
 
 **Anchoring is where it wins.** In a single pass `large-v2` re-placed more
 than `large-v3`, 766 against 682, though with more lines already right (1438
@@ -689,15 +695,24 @@ Chaos" 11 → 2 — and loses a few of its own, "Going Circle" 7 → 21 and
 "Magazine Her Face" 1 → 9. Of the 72 songs, it left fewer regions to
 re-place on 31 and more on 17.
 
-**As a pair they gain less since the merge.** `--second-model large-v3` keeps
-whichever draft leaves fewer regions in silence, a tie keeping the first
-model's draft. With the default runs of v1.3.0 it left 222 regions to
-re-place against 301 for `large-v2` alone. With v1.4.0 it leaves 126 against
-143, and fewer lines already right, 1670 against 1726: 12 songs came out
-better and 9 worse, "Mike on the Floor" the most, 0 → 7. Every change was on
-a song whose `large-v2` draft warned. The order matters for the lines already
-right: `large-v3` first also leaves 126 to re-place, with 1508 lines already
-right.
+**As a pair, the two drafts are merged.** Since v1.5.0 `--second-model
+large-v3` merges the two models' finished drafts by blocks, with the same rule
+as anchoring: the draft with fewer regions in silence is kept, a tie keeping
+the first model's draft, and the other gives it each block of lines it places
+better. On the default runs of v1.4.0 that leaves 100 regions to re-place,
+against 143 for `large-v2` alone, with as many lines already right (1724
+against 1726). 20 songs came out better — "Going Circle" 21 → 5, "Magazine Her
+Face" 9 → 0, "Wake Up Tired" 7 → 1 — and 9 worse, "1 Hour Delay" the most,
+8 → 12. Every change was on a song whose `large-v2` draft warned.
+
+Until v1.5.0 it kept one of the two drafts whole. That left 126 regions to
+re-place on the same runs, and fewer lines already right, 1670: keeping one
+throws away the blocks the other draft had right, which the merge takes. With
+the default runs of v1.3.0, whose drafts were not merged inside each run
+either, keeping one had left 222 against 301 for `large-v2` alone.
+
+The order matters for the lines already right: `large-v3` first also leaves
+100 to re-place, with 1606 lines already right.
 
 So since 2026-12-08 `large-v2` is the default, and the warning suggests
 `--second-model large-v3`.
@@ -711,10 +726,11 @@ So since 2026-12-08 `large-v2` is the default, and the warning suggests
 2. **Read the warning.** It says when a draft shows the signatures above, and
    where. Do not judge by the first few lines; a cascade can begin two minutes
    in. With v1.4.0 it warned on 52 of the 72 songs, and those held 140 of the
-   143 regions to re-place; the other 20 held 3. When it warns,
-   `--second-model large-v3` is worth a try, about four minutes a song: on
-   those 52 songs it left 123 regions to re-place against 140, but it made 9
-   of them worse, so look at both drafts (`--debug` shows the one not kept).
+   143 regions to re-place; the other 20 held 3. When it warns, re-run with
+   `--second-model large-v3`, about four minutes a song: on those 52 songs
+   it left 97 regions to re-place against 140. It made 9 of them worse, so
+   where the result looks wrong, `--debug` shows each model's draft as its
+   own lane.
 3. **Where a draft looks wrong, compare with `--quick`.** The merge already
    takes from the first pass, the `--quick` draft, every block it places
    better, but it judges by counting, and a close count can send a block the
@@ -809,12 +825,6 @@ with staggered entries give it no clean edge to find.
   measured property separates a song needing no work from one needing almost
   total re-placement. The next step is to ask what the lines *inside* a block
   have in common, now that they can be named.
-- **Merging the two models' drafts.** `--second-model` still keeps one draft
-  whole. A block merge between the two models' v1.4.0 drafts, with the same
-  rule as anchoring's, `large-v2` first, left 100 regions to re-place and
-  1724 lines already right, against 126 and 1670 for keeping one; on the 52
-  songs that warned, 97 against 123. It too made 9 songs worse ("1 Hour
-  Delay" 8 → 12). It is not in the tool.
 - **Warning from the failure count during the run.** The number of lines
   stable-ts failed to align correlates 0.96 with the re-placed share, a
   stronger signal than either fingerprint in the finished file. It is only
@@ -925,10 +935,11 @@ voice.
 different stock model might do as well. On the 34 check songs, anchored,
 `--second-model` with the best trained model left 91 regions to re-place,
 with `large-v2` as the second model 79, and with the two stock models the
-other way round, `large-v2` first, 62 ([§ The
-model](#the-model-large-v2-and-a-second-opinion-from-large-v3)). The plan left
-the check songs, the measuring tools in `tools/train/`, and the keep-one rule
-behind `--second-model`. The trained models stay in `tmp/models`, out of git.
+other way round, `large-v2` first, 62, all with the default runs of the time,
+when `--second-model` kept one of the two drafts ([§ The
+model](#the-model-large-v2-and-a-second-opinion-from-large-v3) has today's
+figures). The plan left the check songs, the measuring tools in
+`tools/train/`, and the keep-one rule that `--second-model` starts from. The trained models stay in `tmp/models`, out of git.
 
 ---
 

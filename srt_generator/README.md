@@ -104,14 +104,15 @@ Each figure also names how the drafts were made, as one of three runs:
 - **`--quick`**: alignment only, one pass;
 - **default**: alignment, then anchoring (next section), as a run without
   options does;
-- **`--second-model`**: two default runs with two models, the better draft
-  kept;
+- **`--second-model`**: two default runs with two models, the two drafts
+  merged;
 
 and with which model: `large-v2`, the default since 2026-12-08, or
 `large-v3`, the default before.
 
-The figures are from v1.4.0, which gives the same draft every time it runs
-on the same song. Before v1.4.0 a default run could not be repeated exactly:
+The figures are from runs of v1.4.0, the `--second-model` ones from v1.5.0,
+which merges the same runs. Since v1.4.0 a run gives the same draft every
+time on the same song. Before v1.4.0 a default run could not be repeated exactly:
 the free transcription retries a decode that fails whisper's checks by
 sampling at random, so the same code, run twice over the 72 songs, left 301
 and 229 regions to re-place, and one song, "Going Circle", 71 and 10. The
@@ -123,8 +124,9 @@ re-warp, then the draft with fewer regions in silence is kept, both drafts
 are trimmed and tidied, and the kept one takes from the other each block of
 lines the other places better, about two minutes. --second-model: two default
 runs, one per model, then the draft with fewer regions in silence is kept, a
-tie keeping the --model draft, about four minutes. A dot crosses each row at
-the speed of a real run.](docs/images/runs.svg)
+tie keeping the --model draft, and it takes from the other model's draft each
+block of lines that one places better, about four minutes. A dot crosses each
+row at the speed of a real run.](docs/images/runs.svg)
 
 ## Anchoring, and `--quick`
 
@@ -227,8 +229,9 @@ better.
 ## A second opinion from another model (`--second-model`)
 
 `--second-model` makes a second draft with another model, anchored like the
-first, and keeps whichever draft leaves fewer regions in silence — the rule
-anchoring starts from, without the merge. A tie keeps the `--model` draft.
+first, and merges the two drafts the way anchoring merges its own: the one
+leaving fewer regions in silence is kept, a tie keeping the `--model` draft,
+and the other gives it each block of lines it places better.
 
 ```sh
 uv run srt_generator vocals.wav lyrics.txt -o song.srt --second-model large-v3
@@ -236,19 +239,21 @@ uv run srt_generator vocals.wav lyrics.txt -o song.srt --second-model large-v3
 
 `large-v2` and `large-v3` fail on different songs, so each is a useful second
 opinion for the other. On the same 72 songs, runs with `--second-model
-large-v3` left 126 regions to re-place, against 143 for default runs of
-`large-v2` and 211 for default runs of `large-v3`. Lines already right fall
-against the default `large-v2` runs (1670 against 1726), since the choice
-looks only at silence. It is a trade more than a sure gain: 12 songs came
-out better and 9 worse, "Mike on the Floor" the most (0 → 7), its
-`large-v3` draft having fewer regions in silence and more lines lost. All
-the changes were on songs whose `large-v2` draft warned: on those 52 songs
-it left 123 regions to re-place against 140, and on the other 20 it changed
-nothing.
+large-v3` left 100 regions to re-place, against 143 for default runs of
+`large-v2` and 211 for default runs of `large-v3`, with as many lines
+already right as `large-v2` alone (1724 against 1726). 20 songs came out
+better, "Going Circle" the most (21 → 5), and 9 worse, "1 Hour Delay" the
+most (8 → 12). All the changes were on songs whose `large-v2` draft warned:
+on those 52 songs it left 97 regions to re-place against 140, and on the
+other 20 it changed nothing.
+
+Until v1.5.0 it kept one of the two drafts whole. On the same runs that left
+126 regions to re-place, with fewer lines already right (1670).
 
 It needs a lyrics file and doubles the time, to about four minutes a song,
 so it is best kept for a song whose draft warns of a lost alignment. With
-`--debug`, the draft that was not kept shows as its own lane.
+`--debug`, each model's draft shows as its own lane, and the merge as the
+final one.
 
 ### A model trained on your own songs
 
@@ -257,7 +262,8 @@ corrected songs, made with the tools in `tools/train/`. This was tried from
 2026-11-14 to 2026-12-04, on up to 109 songs, and a stock model does better.
 On the 34 songs, runs with `--model large-v3 --second-model large-v2` left 79
 regions to re-place, against 91–96 with one of three trained models as the
-second model, and more lines were already right. A trained model helps only
+second model, and more lines were already right (runs of the time, when
+`--second-model` kept one draft). A trained model helps only
 by failing on different songs; on the songs it was trained on, it did no
 better than `large-v3`. The annex of
 [docs/how-it-works.md](docs/how-it-works.md#annex-a-model-trained-on-the-singer)
