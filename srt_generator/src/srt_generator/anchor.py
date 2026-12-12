@@ -8,19 +8,16 @@
 # wrong on songs, but it is under no obligation to account for a lyrics
 # line, so where it does hear something its timing is independent evidence.
 #
-# So: match the lyrics against the transcript by text, keep the matches that
-# look solid, and use them as control points to re-warp the alignment.
-# Between two control points the draft's own shape is preserved; it is only
-# stretched or shifted to meet them. A stretch of lines the aligner crammed
-# into one second gets spread back over the span the transcript says they
-# occupy.
+# So: pair the lyrics' words with the transcript's words, and where the
+# transcript heard the first word of a line, that is a control point to
+# re-warp the alignment onto. Between two control points the draft's own
+# shape is preserved; it is only stretched or shifted to meet them. A
+# stretch of lines the aligner crammed into one second gets spread back over
+# the span the transcript says they occupy.
 #
 
 import re
-from difflib import SequenceMatcher
 
-GAP_PENALTY = -0.2  # cost of leaving a line or a heard segment unmatched
-MIN_SCORE = 0.45  # below this a text match is not evidence of anything
 AGREE = 1.0  # seconds: two drafts starting a line this close place it alike
 
 
@@ -29,77 +26,77 @@ def normalise(text):
     return " ".join(re.sub(r"[^\w\s]", " ", text.lower()).split())
 
 
-def similarity(left, right):
-    left, right = normalise(left), normalise(right)
+def heard_words(words):
+    """The transcript's words as [(start, word)], normalised as the lyrics
+    are: "Don't" is heard as "don" and "t", both at the word's start."""
+    return [
+        (start, token)
+        for start, _, word in words
+        for token in normalise(word).split()
+    ]
 
-    if not left or not right:
-        return 0.0
 
-    return SequenceMatcher(None, left, right).ratio()
+def match_words(lyrics_lines, heard):
+    """Pair the lyrics' words with the transcript's words, in singing order.
 
+    The pairing is their longest common subsequence: the most words that can
+    be paired, in order, with the same spelling. The lyrics lines only say
+    which line each word belongs to, so a line is found wherever its words
+    are sung, however the transcript grouped them.
 
-def match_lines(lyrics_lines, heard_texts, gap=GAP_PENALTY):
-    """Monotonically pair lyrics lines with transcript segments.
-
-    Needleman-Wunsch over text similarity. Monotonic because both
-    sequences are in singing order: the transcript may miss lines or
-    invent them, but it cannot reorder them.
-
-    Returns [(lyric_index, heard_index, score)], in order.
+    heard is heard_words(...). Returns [(line_index, word_index,
+    heard_index)], in order.
     """
-    rows, columns = len(lyrics_lines), len(heard_texts)
+    lyric = [
+        (i, k, token)
+        for i, line in enumerate(lyrics_lines)
+        for k, token in enumerate(normalise(line).split())
+    ]
+    tokens = [token for _, token in heard]
+    rows, columns = len(lyric), len(tokens)
 
-    scores = [[0.0] * (columns + 1) for _ in range(rows + 1)]
-    for i in range(1, rows + 1):
-        scores[i][0] = scores[i - 1][0] + gap
-    for j in range(1, columns + 1):
-        scores[0][j] = scores[0][j - 1] + gap
-
-    for i in range(1, rows + 1):
-        for j in range(1, columns + 1):
-            hit = scores[i - 1][j - 1] + similarity(
-                lyrics_lines[i - 1], heard_texts[j - 1]
-            )
-            scores[i][j] = max(hit, scores[i - 1][j] + gap, scores[i][j - 1] + gap)
+    # longest[i][j]: how many words lyric[i:] and tokens[j:] can pair
+    longest = [[0] * (columns + 1) for _ in range(rows + 1)]
+    for i in range(rows - 1, -1, -1):
+        row, below, token = longest[i], longest[i + 1], lyric[i][2]
+        for j in range(columns - 1, -1, -1):
+            if token == tokens[j]:
+                row[j] = below[j + 1] + 1
+            else:
+                row[j] = max(below[j], row[j + 1])
 
     pairs = []
-    i, j = rows, columns
+    i = j = 0
 
-    while i > 0 and j > 0:
-        hit = scores[i - 1][j - 1] + similarity(
-            lyrics_lines[i - 1], heard_texts[j - 1]
-        )
-        if scores[i][j] == hit:
-            pairs.append((i - 1, j - 1, similarity(
-                lyrics_lines[i - 1], heard_texts[j - 1]
-            )))
-            i, j = i - 1, j - 1
-        elif scores[i][j] == scores[i - 1][j] + gap:
-            i -= 1
+    while i < rows and j < columns:
+        if lyric[i][2] == tokens[j]:
+            pairs.append((lyric[i][0], lyric[i][1], j))
+            i, j = i + 1, j + 1
+        elif longest[i + 1][j] >= longest[i][j + 1]:
+            i += 1
         else:
-            j -= 1
+            j += 1
 
-    return list(reversed(pairs))
+    return pairs
 
 
-def control_points(segments, lyrics_lines, heard, min_score=MIN_SCORE):
-    """Pick the matches solid enough to move a region for.
+def control_points(lyrics_lines, words):
+    """The lines whose first word the transcript heard, at that word's time.
 
-    Returns [(lyric_index, heard_start)], strictly increasing in both,
-    which is what the re-warp below needs to stay monotonic.
+    words are the transcript's (start, end, word). Returns [(lyric_index,
+    heard_start)], strictly increasing in both, which is what the re-warp
+    below needs to stay monotonic.
     """
+    heard = heard_words(words)
     points = []
 
-    for line_index, heard_index, score in match_lines(
-        lyrics_lines, [text for _, _, text in heard]
-    ):
-        if score < min_score:
+    for line_index, word_index, heard_index in match_words(lyrics_lines, heard):
+        if word_index != 0:
             continue
 
         start = heard[heard_index][0]
 
-        # keep both axes increasing; a match that would go backwards is
-        # a repeated lyric matching the wrong occurrence
+        # keep both axes increasing
         if points and start <= points[-1][1]:
             continue
 
@@ -259,15 +256,16 @@ def merge_drafts(kept, other, voiced, min_duration=0.2, min_gap=0.02,
     return merged, taken
 
 
-def anchor_segments(segments, lyrics_lines, heard, min_score=MIN_SCORE):
-    """Full repair: find control points in the transcript, re-warp to them.
+def anchor_segments(segments, lyrics_lines, words):
+    """Full repair: find control points in the transcript's words, re-warp
+    to them.
 
     Returns (segments, number_of_control_points) so the caller can report
     how much evidence the transcript actually supplied.
     """
-    if not heard:
+    if not words:
         return segments, 0
 
-    points = control_points(segments, lyrics_lines, heard, min_score)
+    points = control_points(lyrics_lines, words)
 
     return rewarp(segments, points), len(points)

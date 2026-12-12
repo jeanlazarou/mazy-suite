@@ -137,7 +137,9 @@ def transcribe(audio, model_name, device, language):
     """Free transcription: the draft when no lyrics file is given, and the
     independent evidence anchoring checks an alignment against.
 
-    Word accuracy on songs is rough; the point is usable timings.
+    Returns (segments, words): whisper's segments as (start, end, text), and
+    every word in them as (start, end, word). Word accuracy on songs is
+    rough; the point is usable timings.
     """
     import torch
 
@@ -148,7 +150,14 @@ def transcribe(audio, model_name, device, language):
     torch.manual_seed(0)
     result = model.transcribe(audio, language=language, vad=True)
 
-    return [
+    segments = [
         (segment.start, segment.end, segment.text)
         for segment in result.segments
     ]
+    words = [
+        (word.start, word.end, word.word)
+        for segment in result.segments
+        for word in segment.words or ()
+    ]
+
+    return segments, words

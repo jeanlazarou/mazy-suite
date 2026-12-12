@@ -51,6 +51,11 @@ def spans(indexes):
     return ", ".join(f"{a + 1}" if a == b else f"{a + 1}–{b + 1}" for a, b in runs)
 
 
+def lines_(count):
+    """'1 line', '2 lines'."""
+    return f"{count} line{'' if count == 1 else 's'}"
+
+
 def voiced_spans(voiced, frame, bridge=0.3):
     spans, start = [], None
     for i, v in enumerate(voiced + [False]):
@@ -96,7 +101,7 @@ def draw(data):
     before, after_trim, after = replaced(aligned), replaced(trimmed), replaced(final)
     unkept = "first pass" if warp_kept else "re-warped draft"
     merge_line = (
-        f"Lines {spans(taken)} come from the {unkept}; {after} lines are left to re-place."
+        f"Lines {spans(taken)} come from the {unkept}; {lines_(after)} left to re-place."
         if taken else f"No block is placed better by the {unkept}: the kept draft is final."
     )
 
@@ -105,17 +110,17 @@ def draw(data):
                "was placed by hand in player_editor (bottom), the target."]),
         (1 * STEP, [f"1 · Alignment. whisper must place all {n} lines, in order. {STORY[0]}",
                STORY[1]]),
-        (2 * STEP, ["2 · Free transcription of the same audio. It mishears some words, but",
-               "it does not have to place every line: where it hears one, its time counts."]),
-        (3 * STEP, [f"3 · Matching. {matched} of the {n} lines match a heard line by their text.",
-                "Each match is a control point: the time that line was heard."]),
+        (2 * STEP, ["2 · Free transcription of the same audio, word by word. It mishears some words,",
+               "but it does not have to place every line: where it hears a word, its time counts."]),
+        (3 * STEP, ["3 · Matching. Your words are paired with the heard words, in order.",
+                f"{matched} of the {n} lines had their first word heard: each is a control point, the time of that word."]),
         (4 * STEP, ["4 · Re-warp. Each matched line moves to its control point; a line",
                 "without one is placed in proportion between its two neighbours."]),
         (5 * STEP, ["5 · Keep one draft to start from: the one with fewer regions where nothing is sung.",
                 f"First pass {silent_first}, re-warped {silent_warp}, so the "
                 f"{'re-warped draft' if warp_kept else 'first pass'} is kept."]),
         (6 * STEP, ["6 · Trim and tidy both drafts: edges pulled in to the singing, 5 s at most a line.",
-                f"The kept draft leaves {after_trim} lines to re-place, against {before} after the alignment alone."]),
+                f"The kept draft leaves {lines_(after_trim)} to re-place, against {before} after the alignment alone."]),
         (7 * STEP, ["7 · Merge. Each block of lines where the drafts are over 1 s apart goes to the draft with fewer",
                 f"regions there in silence or piled up. {merge_line}"]),
     ]
@@ -126,12 +131,13 @@ def draw(data):
 
     add(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" '
         f'aria-label="One default run of the song {escape(data["song"])} with {data["model"]}, animated step by step. '
-        f'After the alignment, {before} of the {n} lines are more than 5 seconds off. The free transcript hears '
-        f'{matched} lines at their real times; each becomes a control point; the re-warp moves the lines onto '
+        f'After the alignment, {before} of the {n} lines are more than 5 seconds off. The free transcript is '
+        f'paired with the lyrics word by word, and {matched} lines have their first word heard at its real time; '
+        f'each becomes a control point; the re-warp moves the lines onto '
         f'them; the re-warped draft has {silent_warp} regions in silence against {silent_first} for the first '
-        f'pass; after trimming, {after_trim} lines are left to re-place; the merge '
+        f'pass; after trimming, {lines_(after_trim)} left to re-place; the merge '
         f'{"takes lines " + spans(taken) + " from the " + unkept if taken else "changes nothing"}, '
-        f'and {after} lines are left to re-place.">')
+        f'and {lines_(after)} left to re-place.">')
     add('  <title>One default run, step by step</title>')
     add(f'  <rect x="0" y="0" width="{W}" height="{H}" fill="{PAPER}"/>')
     add(f'  <clipPath id="time"><rect x="{X0}" y="0" width="{X1 - X0}" height="{H}"/></clipPath>')
@@ -172,8 +178,8 @@ def draw(data):
     add(lane(aligned, Y["aligned"], [colour(i, s[0]) for i, s in enumerate(aligned)]))
     add('    </g>')
 
-    # 2 the transcript
-    group(lane(data["heard"], Y["heard"], [HEARD] * len(data["heard"])), clock.appear(t_heard))
+    # 2 the transcript, word by word: its segments play no part
+    group(lane(data["words"], Y["heard"], [HEARD] * len(data["words"])), clock.appear(t_heard))
 
     # 3 the control points: from each matched line's first-pass start to its heard time
     links = []
@@ -238,7 +244,7 @@ def draw(data):
     for at, until, count in counts:
         add(f'    <g opacity="{1 if until is None else 0}">{clock.appear(at, until=until)}')
         add(f'      <text x="{X1}" y="{Y["final"] - 5}" text-anchor="end" fill="{INK}">'
-            f'{count} lines to re-place, {before} after the alignment</text>')
+            f'{lines_(count)} to re-place, {before} after the alignment</text>')
         add('    </g>')
 
     # time axis

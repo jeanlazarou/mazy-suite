@@ -51,9 +51,10 @@ def test_transcribe_gives_the_same_transcript_on_every_run(monkeypatch):
     class Sampling:
         def transcribe(self, audio, language, vad):
             start = float(torch.rand(1))
-            return SimpleNamespace(
-                segments=[SimpleNamespace(start=start, end=start + 1, text="la")]
-            )
+            word = SimpleNamespace(start=start, end=start + 1, word=" la")
+            return SimpleNamespace(segments=[SimpleNamespace(
+                start=start, end=start + 1, text=" la", words=[word]
+            )])
 
     monkeypatch.setattr(align, "load_model", lambda name, device: Sampling())
 

@@ -27,7 +27,12 @@ def run(tmp_path, monkeypatch, drafts, *flags, heard=(),
 
     def transcribe(audio, model, device, language):
         transcribed.append(model)
-        return list(heard)
+        words = [
+            (start + k * (end - start) / len(text.split()), end, f" {word}")
+            for start, end, text in heard
+            for k, word in enumerate(text.split())
+        ]
+        return list(heard), words
 
     monkeypatch.setattr(align, "load_audio", lambda path: stem())
     monkeypatch.setattr(

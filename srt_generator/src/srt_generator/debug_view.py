@@ -103,32 +103,40 @@ def _markers(matched, y):
     return "".join(parts)
 
 
-def _comparison(lines, heard, pairs):
-    """Lyrics beside what the model heard there, worst matches first."""
-    by_line = {i: (j, score) for i, j, score in pairs}
-    rows = []
+def _comparison(lines, words, pairs):
+    """Each lyrics line beside the transcript's words paired with it: how
+    many of its words were heard, and whether its first word was, which is
+    what makes the line a control point."""
+    from .anchor import normalise
+
+    by_line = {}
+    for i, k, j in pairs:
+        by_line.setdefault(i, []).append((k, j))
+
+    rows, without = [], 0
 
     for i, line in enumerate(lines):
-        j, score = by_line.get(i, (None, 0.0))
-        got = heard[j][2].strip() if j is not None else ""
-        cls = "bad" if score < 0.45 else ("mid" if score < 0.8 else "good")
+        total = len(normalise(line).split())
+        got = by_line.get(i, [])
+        first = any(k == 0 for k, _ in got)
+        said = " ".join(t for _, t in words[got[0][1] : got[-1][1] + 1]) if got else ""
+        cls = "good" if first and len(got) == total else ("mid" if first else "bad")
+        without += not first
         rows.append(
             f'<tr class="{cls}"><td class="n">{i + 1}</td>'
-            f'<td>{html.escape(line)}</td><td>{html.escape(got) or "—"}</td>'
-            f'<td class="n">{score:.2f}</td></tr>'
+            f'<td>{html.escape(line)}</td><td>{html.escape(said) or "—"}</td>'
+            f'<td class="n">{len(got)} of {total}</td></tr>'
         )
 
-    weak = sum(1 for i in range(len(lines)) if by_line.get(i, (None, 0.0))[1] < 0.45)
-
-    return weak, (
+    return without, (
         '<table><thead><tr><th>#</th><th>your lyrics</th>'
-        '<th>what the model heard</th><th>match</th></tr></thead>'
+        '<th>what the model heard there</th><th>words heard</th></tr></thead>'
         f'<tbody>{"".join(rows)}</tbody></table>'
     )
 
 
 def render(song, duration, voiced, frame, stages, notes, heard=None,
-           failed=None, matched=(), lines=None, pairs=()):
+           failed=None, matched=(), lines=None, pairs=(), words=()):
     """Build the whole page. stages is [(name, segments), ...]."""
     names, label_parts, body = [], [], []
     y = 10
@@ -188,21 +196,23 @@ def render(song, duration, voiced, frame, stages, notes, heard=None,
         f'something is sung.</p>' if heard else ""
     )
     match_note = (
-        f'<p class="meta">{len(matched)} line(s) matched well enough to act as control '
-        f'points — the triangles. Long stretches without one are where '
-        f'<code>--anchor</code> has nothing to pull the draft onto.</p>'
+        f'<p class="meta">{len(matched)} line(s) had their first word heard, and are '
+        f'control points at that word\'s time — the triangles. Long stretches without '
+        f'one are where anchoring has nothing to pull the draft onto.</p>'
         if matched else ""
     )
 
     table_block = ""
-    if lines and heard:
-        weak, table = _comparison(lines, heard, pairs)
+    if lines and words:
+        without, table = _comparison(lines, words, pairs)
         table_block = (
             f'<details open><summary>Your lyrics against what the model heard '
-            f'({weak} of {len(lines)} lines barely recognised)</summary>'
-            f'<p class="meta">Rows are shaded by how closely the transcript matches your '
-            f'line. Poor matches are where the model could not make out the singing — '
-            f'those lines give <code>--anchor</code> nothing to work with.</p>'
+            f'({without} of {len(lines)} lines without their first word heard)</summary>'
+            f'<p class="meta">Your words are paired with the transcript\'s words in '
+            f'order, whatever lines the transcript grouped them in. A line whose first '
+            f'word was heard is a control point; the other words help pair the right '
+            f'repetition. Red: first word not heard. Amber: first word heard, not every '
+            f'word.</p>'
             f'{table}</details>'
         )
 
@@ -260,9 +270,9 @@ def render(song, duration, voiced, frame, stages, notes, heard=None,
 
 
 def write(path, song, duration, voiced, frame, stages, notes, heard=None,
-          failed=None, matched=(), lines=None, pairs=()):
+          failed=None, matched=(), lines=None, pairs=(), words=()):
     path.write_text(
         render(song, duration, voiced, frame, stages, notes, heard, failed,
-               matched, lines, pairs),
+               matched, lines, pairs, words),
         encoding="utf-8",
     )

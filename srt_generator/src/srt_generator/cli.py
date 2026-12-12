@@ -108,7 +108,8 @@ def build_parser():
         action="store_true",
         help=(
             "skip the second pass that transcribes the audio freely and "
-            "re-warps the alignment onto the lines it recognises. About "
+            "re-warps the alignment onto the lines whose first word it "
+            "heard. About "
             "half the time, but a draft that lost its place across an "
             "instrumental break stays lost"
         ),
@@ -206,7 +207,7 @@ def main(argv=None):
         )
         draft = merge_models(draft, second, audio_data, args, max_duration)
 
-    segments, stages, failed, heard_segments, matched = draft
+    segments, stages, failed, transcript, matched = draft
 
     if not segments:
         sys.exit("No segments produced; nothing to write")
@@ -217,16 +218,16 @@ def main(argv=None):
     notes = report_warnings(segments, audio_data, args)
 
     if args.debug:
-        if heard_segments is None and args.lyrics is not None:
+        if transcript is None and args.lyrics is not None:
             # the transcript is independent evidence of where the singing
             # is; worth the extra pass when the point is to investigate
             print("Transcribing for the debug timeline...")
-            heard_segments = transcribe(
+            transcript = transcribe(
                 audio_data, args.model, whisper_device, args.language
             )
 
         write_debug(
-            output, audio_data, args, stages, notes, heard_segments, failed,
+            output, audio_data, args, stages, notes, transcript, failed,
             matched, lines,
         )
 
@@ -237,7 +238,8 @@ def make_draft(audio_data, lines, model_name, device, args, max_duration):
     Aligned to the lyrics (or transcribed when there are none), anchored
     unless --quick, trimmed and made legal; when anchored, the first pass and
     the re-warp are merged block by block. Returns (segments, stages, failed,
-    heard, matched).
+    transcript, matched), the transcript as (segments, words) when one was
+    made for anchoring.
     """
     from .align import (
         LyricsCountMismatch,
@@ -248,7 +250,7 @@ def make_draft(audio_data, lines, model_name, device, args, max_duration):
 
     stages = []
     failed = set()
-    heard = None
+    transcript = None
     matched = []
     other = None
 
@@ -268,10 +270,13 @@ def make_draft(audio_data, lines, model_name, device, args, max_duration):
             from .trim import voiced_frames
 
             print("Transcribing again to cross-check the alignment...")
-            heard = transcribe(audio_data, model_name, device, args.language)
+            transcript = transcribe(
+                audio_data, model_name, device, args.language
+            )
+            words = transcript[1]
 
-            rewarped, used = anchor_segments(segments, lines, heard)
-            matched = control_points(segments, lines, heard)
+            rewarped, used = anchor_segments(segments, lines, words)
+            matched = control_points(lines, words)
             stages.append(("anchored", list(rewarped)))
 
             # anchoring helps some songs and harms others: the draft with
@@ -283,7 +288,7 @@ def make_draft(audio_data, lines, model_name, device, args, max_duration):
             other = rewarped if kept == "original" else first
     else:
         print("Transcribing (no lyrics file given, expect rough words)...")
-        segments = transcribe(audio_data, model_name, device, args.language)
+        segments, _ = transcribe(audio_data, model_name, device, args.language)
 
     def trim(draft):
         if args.no_trim:
@@ -321,14 +326,14 @@ def make_draft(audio_data, lines, model_name, device, args, max_duration):
         segments = tidy(segments)
         unkept = "original" if kept == "anchored" else "anchored"
         print(
-            f"Matched {used}/{len(lines)} lines to the transcript; kept the "
+            f"Heard the first word of {used}/{len(lines)} lines; kept the "
             f"{kept} timings and took {taken} line{'' if taken == 1 else 's'} "
             f"from the {unkept} ones"
         )
 
     stages.append(("final", list(segments)))
 
-    return segments, stages, failed, heard, matched
+    return segments, stages, failed, transcript, matched
 
 
 def merge_models(first, second, audio_data, args, max_duration):
@@ -411,31 +416,32 @@ def report_warnings(segments, audio_data, args):
     return notes
 
 
-def write_debug(output, audio_data, args, stages, notes, heard, failed,
+def write_debug(output, audio_data, args, stages, notes, transcript, failed,
                 matched=(), lines=None):
     """Write the HTML timeline, and the transcript, beside the SRT."""
     from whisper.audio import SAMPLE_RATE
 
     from . import debug_view
-    from .anchor import match_lines
+    from .anchor import heard_words, match_words
     from .trim import FRAME, voiced_frames
 
     path = output.with_suffix(".debug.html")
-    pairs = ()
+    heard, words, pairs = None, (), ()
 
-    if heard:
-        transcript = output.with_suffix(".transcript.txt")
-        transcript.write_text(
+    if transcript:
+        heard, words = transcript[0], heard_words(transcript[1])
+        text = output.with_suffix(".transcript.txt")
+        text.write_text(
             "".join(
-                f"{start:8.2f}  {end:8.2f}  {text.strip()}\n"
-                for start, end, text in heard
+                f"{start:8.2f}  {end:8.2f}  {said.strip()}\n"
+                for start, end, said in heard
             ),
             encoding="utf-8",
         )
-        print(f"Wrote what the model heard to {transcript}")
+        print(f"Wrote what the model heard to {text}")
 
         if lines:
-            pairs = match_lines(lines, [text for _, _, text in heard])
+            pairs = match_words(lines, words)
 
     debug_view.write(
         path,
@@ -450,6 +456,7 @@ def write_debug(output, audio_data, args, stages, notes, heard, failed,
         matched,
         lines,
         pairs,
+        words,
     )
 
     print(f"Wrote the stage timeline to {path}")

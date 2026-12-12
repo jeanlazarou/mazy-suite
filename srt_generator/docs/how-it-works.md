@@ -82,7 +82,8 @@ time.](images/pipeline.svg)
 
 Omitting the lyrics file swaps `align_lyrics` for `align.transcribe` and
 changes nothing downstream. With a lyrics file, the alignment is then checked
-against a free transcription and re-warped onto the lines it recognises, and
+against a free transcription and re-warped onto the lines whose first word it
+heard, and
 the two drafts are merged, unless `--quick` is given; the diagram leaves that
 pass out, and [§ Repairing a draft](#repairing-a-draft) describes it. The
 three kinds of run, with that pass in place:
@@ -378,8 +379,11 @@ The tool changed while it was being measured: until 2026-11-29 a run was one
 pass, what `--quick` gives today; until 2026-12-08 the model was `large-v3`;
 until v1.4.0 (2026-12-11) anchoring kept one draft whole and its transcript
 could differ from one run to the next; until v1.5.0 (2026-12-12)
-`--second-model` kept one of the two models' drafts whole. Each figure below
-says which runs it compares.
+`--second-model` kept one of the two models' drafts whole; until v1.6.0
+(2026-12-12) anchoring paired lyrics lines with whisper's segments, not
+words with words. Each figure below says which runs it compares. The
+evaluation spells out the digits in the lyrics files ([§ Difficulty is per
+song](#difficulty-is-per-song-and-cannot-be-predicted)).
 
 ### Difficulty is per song, and cannot be predicted
 
@@ -513,14 +517,15 @@ drift is permanent. Free transcription gets the words wrong on songs — but it
 is under no obligation to account for a lyrics line, so where it does hear
 something, its timing is independent evidence.
 
-The pass transcribes the audio freely, matches the transcript against the
-lyrics with a monotonic sequence alignment over text similarity, keeps the
-matches scoring above a threshold as control points, and re-warps the draft
-onto them. Between two control points the draft is rescaled linearly, so
-spacing the aligner got right is preserved; where a span collapsed, the lines
-are spread evenly across it. The draft with fewer regions in silence is kept,
-and it takes from the other each block of lines the other places better ([§
-Merging the two drafts](#merging-the-two-drafts)).
+The pass transcribes the audio freely, pairs the transcript's words with the
+lyrics' words, in order ([§ Matching by words](#matching-by-words-not-lines)),
+and takes each line whose first word was heard as a control point, at the
+time of that word. It then re-warps the draft onto them. Between two control
+points the draft is rescaled linearly, so spacing the aligner got right is
+preserved; where a span collapsed, the lines are spread evenly across it. The
+draft with fewer regions in silence is kept, and it takes from the other each
+block of lines the other places better ([§ Merging the two
+drafts](#merging-the-two-drafts)).
 
 One default run of "What Remains" with `large-v2`, stage by stage, each line
 coloured by how far its start is from the corrected SRT:
@@ -528,21 +533,88 @@ coloured by how far its start is from the corrected SRT:
 ![One default run of "What Remains" with large-v2, step by step. 1: the
 alignment places lines 1 to 9 right; after line 9 come 37 seconds of music,
 and lines 10 to 17 are crammed into it, every later line 40 seconds early or
-more, 29 lines more than 5 s off. 2: the free transcription hears the lines
-at their real times. 3: 33 of the 38 lines match a heard line by their text,
-each match a control point. 4: the re-warp moves each line to its control
-point, the others in proportion between their neighbours. 5: the re-warped
-draft has 6 regions in silence against 16, so it is kept. 6: trimming pulls
-the edges in to the singing; 2 lines are left to re-place, against 29. 7: the
-merge takes lines 6 and 7 from the first pass, which has them within a second
-of the corrected SRT where the re-warp has them 1.5 and 1.6 s early; 2 lines
-are left to re-place.](images/anchoring-example.svg)
+more, 29 lines more than 5 s off. 2: the free transcription hears the words
+at their real times. 3: the lyrics' words are paired with the heard words,
+and 37 of the 38 lines had their first word heard, each a control point at
+that word's time. 4: the re-warp moves each line to its control point, the
+others in proportion between their neighbours. 5: the re-warped draft has 3
+regions in silence against 16, so it is kept. 6: trimming pulls the edges in
+to the singing; 1 line is left to re-place, against 29. 7: the merge finds no
+block the first pass places better, so the kept draft is
+final.](images/anchoring-example.svg)
 
 The re-warp keeps each region's length from the first pass, which is why a
 line the aligner stretched over the music (line 17, 30 s long) stays long
 until the trim cuts it back to the singing. The animated figures are drawn by
 the scripts in `tools/figures/`; this one from a run recorded by
 `tools/figures/stages.py`, so it can be redrawn for another song.
+
+### Matching by words, not lines
+
+The lyrics file is split where the singer feels the vocal phrases; whisper
+groups what it hears its own way. Until v1.6.0 the pass paired each lyrics
+line with one of whisper's segments by the similarity of their text, and
+gave the line the segment's start. On the 72 songs with `large-v2`, 18% of
+the segments held two or more lyrics lines, and 20% of the lines started
+inside a segment begun earlier, where a line could only be given the start
+of the line before it:
+
+```
+whisper segment, from 86.2 s:  "For all the perfect guys That could be lovers for you"
+lyrics, "Denial of Love":       18  For all the perfect guys
+                                19  That could be lovers for you   ← sung at 88.8 s
+```
+
+Line 19's text is the closer match, so it was paired with the segment and
+given 86.2 s, line 18's start: 2.6 s early, and the re-warp pulled its
+neighbours with it. Of 2223 control points, 485 (22%) were more than 1 s
+from the corrected start, about half of them from a segment holding several
+lines.
+
+Since v1.6.0 both sides are cut into words. The lyrics' words, each knowing
+its line, are paired with the transcript's words by their longest common
+subsequence: the most words that can be paired, in order, with the same
+spelling. A line whose first word was heard is a control point at that
+word's time; its other words help pair the right repetition of a chorus.
+Whisper's segments play no part, and the singer's line splits decide where
+lines start. Line 19 above gets the time of "That", 88.8 s.
+
+Measured on the same transcripts and first passes, so that only the
+matching differs. With the old matching this reproduces the v1.4.0 drafts
+exactly (72 songs of 72 with `large-v2`, 71 with `large-v3`):
+
+| 72 songs | control points | > 1 s off | > 5 s off | re-placed | already right |
+|---|---|---|---|---|---|
+| `large-v2`, lines against segments (until v1.6.0) | 2223 | 485 (22%) | 93 | 143 | 1726 |
+| **`large-v2`, words against words (v1.6.0)** | **2461** | **292 (12%)** | **27** | **100** | **1762** |
+| `large-v3`, lines against segments | 2044 | 698 (34%) | 110 | 211 | 1284 |
+| **`large-v3`, words against words** | **2468** | **790 (32%)** | **69** | **139** | **1349** |
+
+With `large-v2` the check songs went from 49 regions to re-place to 32, the
+test songs from 94 to 68; with `large-v3`, from 70 to 46 and from 141 to 93.
+With each model 25 or 26 songs came out better — "Wake Up Tired" 7 → 0 and
+"Same Name" 4 → 0 with `large-v2`, "Disrupting the Recording" 13 → 0 with
+`large-v3` — and 10 worse. `large-v3`'s word times are less precise: a third
+of its control points are more than 1 s off either way, though far fewer are
+more than 5 s off.
+
+**A misheard first word loses the line.** In "Love Attack" (0 → 3 with
+`large-v2`) whisper heard "Immediate" as "Image it" and "Saved inside you" as
+"Seed inside you". The whole lines were similar enough to be paired; word by
+word, their first word was not heard, so they have no control point and the
+re-warp places them between their neighbours. Pairing words by similarity
+instead of spelling, with the line matcher's own score, was tried with
+`large-v2`: it found more control points and left 100 regions to re-place
+too, but had twice as many points more than 5 s off (61 against 28), and it
+needs a threshold, where the same spelling needs none.
+
+**A repetition the transcript missed is paired with the next one.** "Touch
+the Line" with `large-v3`, 0 → 12, is the failure described
+[below](#why-the-drafts-are-compared-not-trusted), back with words: the
+transcript heard the first round of "Can I go" lines once, and since the
+words are the same in every round, that round's lines were paired with the
+next round's words, 30 s later. The order of the words cannot tell rounds
+apart; their times could ([§ Limits](#limits-and-open-questions)).
 
 ### Why the drafts are compared, not trusted
 
@@ -664,11 +736,13 @@ and 1580 for the default runs of v1.3.0. Same rule, another draw of the
 transcript: 17 songs came out differently, "Going Circle" 10 → 21, "Mr.
 Killjoy" 4 → 10 and "Wake Up Tired" 2 → 7, and the other way "Summer Voice"
 9 → 5 and "Walking by Myself" 3 → 0. The gain over keeping one draft is the
-comparison made on one set of drafts, 229 → 118; 143 is what a run gives now.
-"Wake Up Tired" also shows how close a count can be: its lines 31 to 39 were
-within half a second in the first pass and 2 to 7 s early in the re-warp, but
-4 of the first pass's regions there counted as in silence against 3, so the
-block went to the re-warp.
+comparison made on one set of drafts, 229 → 118; 143 is what a v1.4.0 run
+gave, and 100 since v1.6.0 pairs words ([§ Matching by
+words](#matching-by-words-not-lines)). "Wake Up Tired" also showed, in
+v1.4.0, how close a count can be: its lines 31 to 39 were within half a
+second in the first pass and 2 to 7 s early in the re-warp, but 4 of the
+first pass's regions there counted as in silence against 3, so the block went
+to the re-warp. With words, the song needs nothing re-placed.
 
 ### The model: `large-v2`, and a second opinion from `large-v3`
 
@@ -678,41 +752,42 @@ and the lesson was that a second model helps by failing on *different* songs.
 `large-v2`, the whisper release before `large-v3`, does that with no
 training, and it turned out better on its own too. It was chosen on
 2026-12-08 with the default runs of the time; the figures here are the
-default runs of v1.4.0 on the 72 songs, and say the same:
+drafts of v1.6.0 on the 72 songs, and say the same:
 
 | re-placed (> 5 s) | `large-v3` | `large-v2` | `large-v2`, `--second-model large-v3` |
 |---|---|---|---|
-| 34 check songs | 70 | 49 | 32 |
-| 38 test songs | 141 | 94 | 68 |
-| already right, all 72 | 1284 | 1726 | 1724 |
+| 34 check songs | 46 | 32 | 19 |
+| 38 test songs | 93 | 68 | 54 |
+| already right, all 72 | 1349 | 1762 | 1700 |
 
 **Anchoring is where it wins.** In a single pass `large-v2` re-placed more
 than `large-v3`, 766 against 682, though with more lines already right (1438
-against 1139). Its transcript gives anchoring more to work with: it matched
-77% of the lyrics lines, against 71% for `large-v3`. It rescues songs
-`large-v3` does badly on — "Lost" 11 → 0, "Unspoken Feelings" 12 → 2, "Into
-Chaos" 11 → 2 — and loses a few of its own, "Going Circle" 7 → 21 and
-"Magazine Her Face" 1 → 9. Of the 72 songs, it left fewer regions to
-re-place on 31 and more on 17.
+against 1139). Both transcripts give a control point to 85% of the lyrics
+lines, but `large-v2`'s are the more precise: 12% of them are more than 1 s
+off, against 32% ([§ Matching by words](#matching-by-words-not-lines)). It
+rescues songs `large-v3` does badly on — "Touch the Line" 12 → 1, "Lost"
+10 → 2, "Bride" 5 → 0 — and loses a few of its own, "Magazine Her Face"
+3 → 9, "Denial of Love" 0 → 5, "Stranger" 0 → 4. Of the 72 songs, it left
+fewer regions to re-place on 28 and more on 12.
 
 **As a pair, the two drafts are merged.** Since v1.5.0 `--second-model
 large-v3` merges the two models' finished drafts by blocks, with the same rule
 as anchoring: the draft with fewer regions in silence is kept, a tie keeping
 the first model's draft, and the other gives it each block of lines it places
-better. On the default runs of v1.4.0 that leaves 100 regions to re-place,
-against 143 for `large-v2` alone, with as many lines already right (1724
-against 1726). 20 songs came out better — "Going Circle" 21 → 5, "Magazine Her
-Face" 9 → 0, "Wake Up Tired" 7 → 1 — and 9 worse, "1 Hour Delay" the most,
-8 → 12. Every change was on a song whose `large-v2` draft warned.
+better. On the drafts of v1.6.0 that leaves 73 regions to re-place, against
+100 for `large-v2` alone, with fewer lines already right (1700 against 1762).
+16 songs came out better — "Magazine Her Face" 9 → 2, "Denial of Love" 5 → 0,
+"Stranger" 4 → 0 — and 6 worse, "1 Hour Delay" the most, 7 → 11. On the 33
+songs whose `large-v2` draft did not warn it changed little: 1 region to
+re-place either way, and 862 lines already right against 866.
 
-Until v1.5.0 it kept one of the two drafts whole. That left 126 regions to
-re-place on the same runs, and fewer lines already right, 1670: keeping one
-throws away the blocks the other draft had right, which the merge takes. With
-the default runs of v1.3.0, whose drafts were not merged inside each run
-either, keeping one had left 222 against 301 for `large-v2` alone.
+Until v1.5.0 it kept one of the two drafts whole. On the default runs of
+v1.4.0 that left 126 regions to re-place where the merge left 100, and fewer
+lines already right, 1670 against 1724: keeping one throws away the blocks
+the other draft had right, which the merge takes.
 
-The order matters for the lines already right: `large-v3` first also leaves
-100 to re-place, with 1606 lines already right.
+The order matters: `large-v3` first leaves 80 to re-place, with 1577 lines
+already right.
 
 So since 2026-12-08 `large-v2` is the default, and the warning suggests
 `--second-model large-v3`.
@@ -725,25 +800,27 @@ So since 2026-12-08 `large-v2` is the default, and the warning suggests
    better.
 2. **Read the warning.** It says when a draft shows the signatures above, and
    where. Do not judge by the first few lines; a cascade can begin two minutes
-   in. With v1.4.0 it warned on 52 of the 72 songs, and those held 140 of the
-   143 regions to re-place; the other 20 held 3. When it warns, re-run with
-   `--second-model large-v3`, about four minutes a song: on those 52 songs
-   it left 97 regions to re-place against 140. It made 9 of them worse, so
+   in. With v1.6.0 it warned on 39 of the 72 songs, and those held 99 of the
+   100 regions to re-place; the other 33 held 1. When it warns, re-run with
+   `--second-model large-v3`, about four minutes a song: on those 39 songs
+   it left 72 regions to re-place against 99. It made 6 of them worse, so
    where the result looks wrong, `--debug` shows each model's draft as its
    own lane.
 3. **Where a draft looks wrong, compare with `--quick`.** The merge already
    takes from the first pass, the `--quick` draft, every block it places
    better, but it judges by counting, and a close count can send a block the
-   wrong way ("Wake Up Tired", above). With `large-v2` the default draft was
-   worse than `--quick` on 2 of the 72 songs.
+   wrong way ("Wake Up Tired", above). With `large-v2` no default draft of
+   the 72 was worse than `--quick`; with `large-v3` two were, "Touch the
+   Line" 6 → 12 and "Going Circle" 8 → 14.
 4. **If it is still wrong, stop.** No song of the 72 is lost by both models
-   any more. The worst are "1 Hour Delay", 8 of its 30 lines to re-place
-   with `large-v2` and 13 with `large-v3`, and "Pyramid of Pain", 7 and 10.
-   Time such a song by hand rather than re-running with more options. "No
-   Invite" and "Magazine Her Face", the examples here until v1.4.0, came down
-   to 4 and 9 with `large-v2`, and "Into Chaos" and "Unspoken Feelings" before
-   them were rescued by `large-v2`, so "cannot do" has meant "cannot do
-   yet".
+   any more. The worst are "Going Circle", 11 of its 72 lines to re-place
+   with `large-v2` and 14 with `large-v3`, "Mr. Killjoy", 11 and 8 of 50, and
+   "1 Hour Delay", 7 and 11 of 30. Time such a song by hand rather than
+   re-running with more options. "No Invite" and "Magazine Her Face", the
+   examples here until v1.4.0, are down to 3 and 9 with `large-v2`, and
+   "Magazine Her Face" to 2 with `--second-model`; "Into Chaos" and
+   "Unspoken Feelings" before them were rescued by `large-v2`, so "cannot
+   do" has meant "cannot do yet".
 
 Spelling out digits in the lyrics file helps on average; see [§ Difficulty is
 per song](#difficulty-is-per-song-and-cannot-be-predicted).
@@ -786,7 +863,8 @@ Circle" is most of the gap: transcribed with three seeds, its transcript had
 2026-12-11 run drew 10. Since v1.4.0 the random generator is seeded before
 each transcription, so a song gives the same draft on every run. That makes
 the figures repeatable, not better: seed 0 is one of "Going Circle"'s bad
-draws, and even merged it leaves 21 regions to re-place.
+draws: even merged, v1.4.0 left 21 regions to re-place, and v1.6.0 leaves
+11.
 
 So a default-run figure from before v1.4.0 is one draw of several, and could
 have come out tens of regions different. A comparison made on one set of
@@ -834,9 +912,11 @@ with staggered entries give it no clean edge to find.
   pass alone. Running the transcription only on songs that show a signature
   would save that time on the clean half of each album — if anchoring never
   helps a song that shows none, which has not been checked.
-- **Repeated lines.** A matcher that can tell the repetitions of a chorus
-  apart would avoid the "Touch the Line" failure without losing the chorus
-  as evidence.
+- **Repeated lines.** Words are paired by their order alone, so a round of a
+  chorus the transcript missed takes the next round's words: "Touch the
+  Line" has 12 lines to re-place with `large-v3` since v1.6.0. Pairing that
+  also weighs the first pass's times could tell the rounds apart without
+  losing the chorus as evidence.
 - **Adaptive caps.** `--max-duration` is one constant for lines of every
   length. A per-song cap from the trimmed region lengths, or a per-line one
   from the syllable count, would remove the parameter users are most likely to

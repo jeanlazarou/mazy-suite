@@ -4,9 +4,9 @@
 #
 # The steps are those of cli.make_draft, taken one by one so that the stages
 # a run throws away are kept too: the re-warped draft when the first pass
-# wins, the transcript, the control points, both silence counts, and both
-# finished drafts before the merge. The settings are the CLI's defaults. The
-# corrected SRT is read for the colours.
+# wins, the transcript and its words, the control points, both silence
+# counts, and both finished drafts before the merge. The settings are the
+# CLI's defaults. The corrected SRT is read for the colours.
 #
 #   uv run python tools/figures/stages.py "tmp/95%" "What Remains" \
 #       -o tmp/figures/what-remains.json
@@ -58,8 +58,8 @@ def main(argv=None):
     audio = load_audio(wav)
     lines = load_lyrics(lyrics)
     aligned = align_lyrics(audio, lines, model, device, defaults.language)
-    heard = transcribe(audio, model, device, defaults.language)
-    points = control_points(aligned, lines, heard)
+    heard, words = transcribe(audio, model, device, defaults.language)
+    points = control_points(lines, words)
     rewarped = rewarp(aligned, points)
     voiced = voiced_frames(audio, defaults.trim_db)
     kept, label = better_draft(aligned, rewarped, voiced)
@@ -95,6 +95,7 @@ def main(argv=None):
         lines=lines,
         aligned=aligned,
         heard=heard,
+        words=words,
         points=points,
         rewarped=rewarped,
         kept=label,

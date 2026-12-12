@@ -14,9 +14,9 @@ Part of the mazy_suite.
   file and the tool only decides *when* each line is sung, not *what* is
   sung. Far more robust on songs than transcription (stable-ts + whisper).
 - **A second opinion — anchoring.** The alignment is checked against a free
-  transcription of the same audio and re-warped onto the lines it recognises;
-  the two drafts are then merged, each block of lines taken from the draft
-  that places it better. `--quick` skips it.
+  transcription of the same audio, word by word, and re-warped onto the lines
+  whose first word it heard; the two drafts are then merged, each block of
+  lines taken from the draft that places it better. `--quick` skips it.
 - **Fallback — transcription.** Without a lyrics file, whisper transcribes
   freely. Words will be rough on songs; timings are still a usable draft.
 - **Full-mix mode.** With `--mix`, demucs (htdemucs) isolates the vocal stem
@@ -110,8 +110,7 @@ Each figure also names how the drafts were made, as one of three runs:
 and with which model: `large-v2`, the default since 2026-12-08, or
 `large-v3`, the default before.
 
-The figures are from runs of v1.4.0, the `--second-model` ones from v1.5.0,
-which merges the same runs. Since v1.4.0 a run gives the same draft every
+The figures are from v1.6.0. Since v1.4.0 a run gives the same draft every
 time on the same song. Before v1.4.0 a default run could not be repeated exactly:
 the free transcription retries a decode that fails whisper's checks by
 sampling at random, so the same code, run twice over the 72 songs, left 301
@@ -131,9 +130,12 @@ row at the speed of a real run.](docs/images/runs.svg)
 ## Anchoring, and `--quick`
 
 With a lyrics file, every run makes a second pass. The audio is also
-transcribed freely, the transcript is matched against your lyrics, and the
-lines it recognises become control points the alignment is re-warped onto —
-independent evidence of *when*, from a pass that is not bound to the lyrics.
+transcribed freely, and the transcript's words are paired with your lyrics'
+words, in order. Each line whose first word was heard becomes a control point
+at that word's time, and the alignment is re-warped onto them — independent
+evidence of *when*, from a pass that is not bound to the lyrics. The match is
+made word by word, so your line splits decide where lines start, whatever
+lines whisper grouped the words in.
 
 The two drafts, the first pass and the re-warped one, are then merged. The
 one leaving fewer regions in silence is kept, and the other can still give it
@@ -152,39 +154,36 @@ is coloured by how far its start is from the corrected SRT:
 ![One default run of "What Remains" with large-v2, step by step. 1: the
 alignment places lines 1 to 9 right; after line 9 come 37 seconds of music,
 and lines 10 to 17 are crammed into it, every later line 40 seconds early or
-more, 29 lines more than 5 s off. 2: the free transcription hears the lines
-at their real times. 3: 33 of the 38 lines match a heard line by their text,
-each match a control point. 4: the re-warp moves each line to its control
-point, the others in proportion between their neighbours. 5: the re-warped
-draft has 6 regions in silence against 16, so it is kept. 6: trimming pulls
-the edges in to the singing; 2 lines are left to re-place, against 29. 7: the
-merge takes lines 6 and 7 from the first pass, which has them within a second
-of the corrected SRT where the re-warp has them 1.5 and 1.6 s early; 2 lines
-are left to re-place.](docs/images/anchoring-example.svg)
+more, 29 lines more than 5 s off. 2: the free transcription hears the words
+at their real times. 3: the lyrics' words are paired with the heard words,
+and 37 of the 38 lines had their first word heard, each a control point at
+that word's time. 4: the re-warp moves each line to its control point, the
+others in proportion between their neighbours. 5: the re-warped draft has 3
+regions in silence against 16, so it is kept. 6: trimming pulls the edges in
+to the singing; 1 line is left to re-place, against 29. 7: the merge finds no
+block the first pass places better, so the kept draft is
+final.](docs/images/anchoring-example.svg)
 
 What the second pass gains, on the 72 songs, measured against a `--quick` run
 of the same model:
 
 | regions to re-place, 72 songs | `--quick` | default | fewer with the default run |
 |---|---|---|---|
-| `large-v2` | 766 | 143 | 623, or 81% of 766 |
-| `large-v3` | 682 | 211 | 471, or 69% of 682 |
+| `large-v2` | 766 | 100 | 666, or 87% of 766 |
+| `large-v3` | 682 | 139 | 543, or 80% of 682 |
 
-With `large-v2` the default run removes between 73% and 87% of the regions
-to re-place on each of the six albums; with `large-v3`, between 51% ("Letter
-45", 49 → 24) and 86%. On a single song it is often all or nothing: with
-`large-v2`, "Mike on the Floor" went from 34 regions to re-place to 0, "Love
-Attack" from 31 to 0, and "Same Name" from 42 to 4.
+With `large-v2` the default run removes between 82% and 93% of the regions
+to re-place on each of the six albums; with `large-v3`, between 59% ("Letter
+45", 49 → 20) and 92%. On a single song it is often all or nothing: with
+`large-v2`, "Same Name" went from 42 regions to re-place to 0, "Rumors
+Today" from 29 to 0, and "Mike on the Floor" from 34 to 1.
 
-Five drafts were worse than `--quick`: "Denial of Love" (6 → 7) and "Wake Up
-Tired" (2 → 7) with `large-v2`; "Wall Against My Back" (12 → 15), "Mike on
-the Floor" (2 → 7) and "Dark, Deep, Surface" (0 → 1) with `large-v3`. The
-merge judges a block by counting, and a close count can go the wrong way. On
-"Wake Up Tired", lines 31 to 39 were within half a second in the first pass
-and 2 to 7 s early in the re-warp, but 4 of the first pass's regions there
-counted as in silence against 3, so the block went to the re-warp. Where a
-draft looks wrong, compare it with a `--quick` draft, which is the first
-pass.
+With `large-v2` no draft was worse than `--quick`. With `large-v3` two were,
+"Touch the Line" (6 → 12) and "Going Circle" (8 → 14). "Touch the Line" is
+mostly "Can I go" and "Can I go on", over and over; the transcript missed
+the first round of them, so their words were paired with the next round's,
+heard 30 s later. On a song like that, compare with a `--quick` draft, which
+is the first pass.
 
 `--quick` skips the second pass, which halves the time (about 45 seconds a
 song on an M-series CPU, against about two minutes):
@@ -211,14 +210,15 @@ re-place and more lines already right, at the same speed:
 
 | default runs | `large-v3` | `large-v2` |
 |---|---|---|
-| re-placed, 34 songs | 70 | 49 |
-| re-placed, 38 other songs | 141 | 94 |
-| already right, all 72 | 1284 | 1726 |
+| re-placed, 34 songs | 46 | 32 |
+| re-placed, 38 other songs | 93 | 68 |
+| already right, all 72 | 1349 | 1762 |
 
 More lines were already right on all six albums, and fewer re-placed on four
-of them; on the other two the counts were level. It is not better on every
-song: it left fewer regions to re-place than `large-v3` on 31 songs and more
-on 17, which is what `--second-model` is for.
+of them; one was level and one had two more ("Nothing New", 26 against 24).
+It is not better on every song: it left fewer regions to re-place than
+`large-v3` on 28 songs and more on 12, which is what `--second-model` is
+for.
 
 With `--quick` the case is weaker: on the 72 songs, a `--quick` run with
 `large-v2` left more regions to re-place than with `large-v3` (766 against
@@ -239,16 +239,15 @@ uv run srt_generator vocals.wav lyrics.txt -o song.srt --second-model large-v3
 
 `large-v2` and `large-v3` fail on different songs, so each is a useful second
 opinion for the other. On the same 72 songs, runs with `--second-model
-large-v3` left 100 regions to re-place, against 143 for default runs of
-`large-v2` and 211 for default runs of `large-v3`, with as many lines
-already right as `large-v2` alone (1724 against 1726). 20 songs came out
-better, "Going Circle" the most (21 → 5), and 9 worse, "1 Hour Delay" the
-most (8 → 12). All the changes were on songs whose `large-v2` draft warned:
-on those 52 songs it left 97 regions to re-place against 140, and on the
-other 20 it changed nothing.
+large-v3` left 73 regions to re-place, against 100 for default runs of
+`large-v2` and 139 for default runs of `large-v3`. Lines already right fall
+against `large-v2` alone (1700 against 1762). 16 songs came out better,
+"Magazine Her Face" the most (9 → 2), and 6 worse, "1 Hour Delay" the most
+(7 → 11). The songs whose `large-v2` draft warned, 39 of the 72, held 99 of
+the 100 regions to re-place, and there it left 72.
 
-Until v1.5.0 it kept one of the two drafts whole. On the same runs that left
-126 regions to re-place, with fewer lines already right (1670).
+Until v1.5.0 it kept one of the two drafts whole, which on the v1.4.0 runs
+left 126 regions to re-place where the merge left 100.
 
 It needs a lyrics file and doubles the time, to about four minutes a song,
 so it is best kept for a song whose draft warns of a lost alignment. With

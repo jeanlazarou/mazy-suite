@@ -3,61 +3,70 @@ from srt_generator.anchor import (
     better_draft,
     control_points,
     count_in_silence,
-    match_lines,
+    heard_words,
+    match_words,
     merge_drafts,
     normalise,
     rewarp,
-    similarity,
 )
+
+
+def said(start, text, step=0.4):
+    """The transcript's words for text, one every step seconds from start."""
+    return [
+        (start + k * step, start + (k + 1) * step, f" {word}")
+        for k, word in enumerate(text.split())
+    ]
 
 
 def test_normalise_strips_punctuation_and_case():
     assert normalise("Don't  TURN, your back!") == "don t turn your back"
 
 
-def test_similarity_is_one_for_the_same_line_differently_written():
-    assert similarity("Turn your back", "turn your back!") == 1.0
+def test_heard_words_are_split_as_the_lyrics_are():
+    words = [(1.0, 1.3, " Don't"), (1.3, 1.6, " turn!")]
+
+    assert heard_words(words) == [(1.0, "don"), (1.0, "t"), (1.3, "turn")]
 
 
-def test_similarity_is_low_for_unrelated_lines():
-    assert similarity("Night eyes", "I have a meeting today") < 0.45
+def test_match_words_pairs_each_word_in_order():
+    lyrics = ["first line", "second line"]
+    heard = heard_words(said(0.0, "first line second line"))
+
+    assert match_words(lyrics, heard) == [(0, 0, 0), (0, 1, 1), (1, 0, 2), (1, 1, 3)]
 
 
-def test_match_lines_pairs_in_order():
-    lyrics = ["first line", "second line", "third line"]
-    heard = ["first line", "second line", "third line"]
+def test_a_line_is_found_inside_a_longer_heard_segment():
+    # whisper heard lines 18 and 19 of "Denial of Love" as one segment; the
+    # second line starts where its first word was heard, not the segment
+    lyrics = ["For all the perfect guys", "That could be lovers for you"]
+    words = said(86.2, "For all the perfect guys") + said(88.8, "That could be lovers for you")
 
-    assert [(i, j) for i, j, _ in match_lines(lyrics, heard)] == [
-        (0, 0), (1, 1), (2, 2)
-    ]
-
-
-def test_match_lines_tolerates_a_missing_transcript_segment():
-    # the transcriber never heard the middle line
-    lyrics = ["alpha bravo", "charlie delta", "echo foxtrot"]
-    heard = ["alpha bravo", "echo foxtrot"]
-
-    pairs = [(i, j) for i, j, s in match_lines(lyrics, heard) if s > 0.45]
-
-    assert pairs == [(0, 0), (2, 1)]
+    assert control_points(lyrics, words) == [(0, 86.2), (1, 88.8)]
 
 
-def test_control_points_skip_weak_matches():
-    lyrics = ["alpha bravo", "nothing like it"]
-    heard = [(10.0, 11.0, "alpha bravo"), (20.0, 21.0, "zzzz qqqq")]
+def test_a_line_whose_first_word_was_misheard_is_no_control_point():
+    # "Love Attack": "Saved inside you" heard as "Seed inside you"
+    lyrics = ["Smoke loader", "Saved inside you"]
+    words = said(160.0, "Smoke loader") + said(165.3, "Seed inside you")
 
-    points = control_points(None, lyrics, heard)
+    assert control_points(lyrics, words) == [(0, 160.0)]
 
-    assert points == [(0, 10.0)]
+
+def test_each_repetition_of_a_line_is_found_in_turn():
+    lyrics = ["la la", "go on", "la la"]
+    words = said(10.0, "la la") + said(20.0, "go on") + said(30.0, "la la")
+
+    assert control_points(lyrics, words) == [(0, 10.0), (1, 20.0), (2, 30.0)]
 
 
 def test_control_points_never_go_backwards():
-    # a repeated lyric can match an earlier occurrence; that pairing is
-    # dropped rather than allowed to invert the timeline
+    # timestamps that run backwards would invert the re-warp; such a point
+    # is dropped
     lyrics = ["same words", "same words"]
-    heard = [(50.0, 51.0, "same words"), (10.0, 11.0, "same words")]
+    words = said(50.0, "same words") + said(10.0, "same words")
 
-    points = control_points(None, lyrics, heard)
+    points = control_points(lyrics, words)
 
     assert [t for _, t in points] == sorted(t for _, t in points)
 
@@ -118,9 +127,9 @@ def test_anchor_segments_without_a_transcript_is_a_no_op():
 
 def test_anchor_segments_reports_how_many_points_it_used():
     segments = [(90.0, 91.0, "a smile"), (92.0, 93.0, "behind a glass door")]
-    heard = [(44.5, 45.1, "a smile"), (45.7, 47.5, "behind a glass door")]
+    words = said(44.5, "a smile") + said(45.7, "behind a glass door")
 
-    result, used = anchor_segments(segments, ["a smile", "behind a glass door"], heard)
+    result, used = anchor_segments(segments, ["a smile", "behind a glass door"], words)
 
     assert used == 2
     assert round(result[0][0], 2) == 44.5
