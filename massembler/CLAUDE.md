@@ -84,6 +84,10 @@ App.tsx
   looping-playhead maths, kept pure so it is tested; the editor
   (`WaveformEditorModal`, opened from the library's Audio Files list) is the
   one place clips are made
+- `src/utils/audioAnalysis.ts`: The Waveform Editor's analysis layers, as pure
+  maths on samples; `analyseFile.ts` runs it in a worker, once per buffer, and
+  `analysisLayers.ts` names and colours the layers. Results are not saved with
+  the project
 - `src/utils/autosave.ts` / `sessionStore.ts`: Keeps the open project in
   IndexedDB a second after each change, and offers it back on startup
   (`RestoreSessionDialog`). Saving starts only after that offer is answered.
@@ -143,6 +147,12 @@ When adding features that modify state:
 - `src/utils/transport.ts` owns the engine and the playhead loop: `play`,
   `pause`, `stop`, `seek`, `togglePlay` for the buttons, seek bar, ruler and
   Space key, and decides when edits made while playing need a `replay`.
+
+### Adding or tuning an analysis layer
+A layer is a list of labelled regions (`LayerId` and `analyseMono` in
+`audioAnalysis.ts`) plus an entry in `LAYERS`; the panel and lanes follow from
+those. The tests use synthetic signals, so also try a threshold on real songs:
+Node runs the file directly (`import` it from a script), since it has no imports.
 
 ### Snapping
 `src/utils/snapping.ts` holds the targets (clip edges on every track, the

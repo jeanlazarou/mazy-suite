@@ -21,6 +21,14 @@ A web-based multi-track audio sequencer that allows you to upload audio files, c
     Shift+drag; close up, the waveform is drawn from the samples themselves
   - Regions already made into clips show behind the waveform
   - Stays open after **Create Clip**, ready for the next clip from the same file
+- **Analysis Layers**: The Waveform Editor listens to the file and shows what it
+  finds as lanes under the waveform, to help find the parts worth a clip
+  - Sections, loudness, tempo, busy / sparse, percussive / tonal, dark / bright
+    and key; the **Layers** panel shows or hides each one, and remembers it
+  - Click a region to select it, Shift+click to add it to the selection
+  - Runs in the browser, once per file while the app is open: nothing is
+    uploaded. Section letters and keys are estimates, and a tempo may read as
+    half or double what you feel
 - **Clip Library**: Create and manage audio clips from uploaded files (collapsible sidebar)
   - The ▶ button on a clip plays it on its own, to find the one you want;
     one plays at a time
@@ -284,7 +292,8 @@ asks first when the open project has work in it.
 ### 2. Create Clips
 
 1. Click a file in the library's **Audio Files** list: the Waveform Editor opens on it
-2. Drag across the waveform to select a region
+2. Drag across the waveform to select a region, or click one in the layers
+   under it (the **Layers** panel chooses which are shown)
 3. Press **Space** to hear it. Tick **Loop** to keep it repeating, then drag
    the green edges (or the middle, to slide the whole region) until the cut
    points sound right - the loop follows them as they move
@@ -453,6 +462,7 @@ massembler/
 │   │   ├── Waveform.tsx            # Waveform with adjustable selection
 │   │   ├── ClipLibrary.tsx         # Clip management (collapsible)
 │   │   ├── WaveformEditorModal.tsx # Advanced waveform editor / clip editor
+│   │   ├── AnalysisLayers.tsx      # The editor's layers panel and lanes
 │   │   ├── Timeline.tsx            # Multi-track timeline
 │   │   ├── Track.tsx               # Individual track component
 │   │   ├── TrackClipBlock.tsx      # Clip block with resize/repeat/linking
@@ -465,6 +475,7 @@ massembler/
 │   │   └── ProjectActions.tsx      # Speed Dial for save/load/export
 │   ├── utils/
 │   │   ├── audioEngine.ts          # Web Audio API engine
+│   │   ├── audioAnalysis.ts        # Sections, loudness, tempo, key...
 │   │   ├── clipEffects.ts          # Preset effect chains, shared by
 │   │   │                           #   playback and export
 │   │   ├── clipTiming.ts           # How long a track clip occupies

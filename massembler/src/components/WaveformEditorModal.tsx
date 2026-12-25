@@ -3,12 +3,17 @@ import { AudioFile } from '../types';
 import { useStore } from '../store';
 import { drawWaveform } from '../utils/waveformPeaks';
 import { isTextEntry } from '../utils/keyboard';
+import { useAudioAnalysis } from '../utils/analyseFile';
+import { loadShownLayers, saveShownLayers } from '../utils/analysisLayers';
+import type { AnalysisRegion, LayerId } from '../utils/audioAnalysis';
+import { LayerLanes, LayersPanel } from './AnalysisLayers';
 import {
   MIN_SELECTION_SECONDS,
   Selection,
   SelectionGrab,
   advancePlayhead,
   dragSelection,
+  extendSelection,
   grabAt,
   panView,
   zoomView,
@@ -20,6 +25,10 @@ const EDGE_GRAB_PX = 8;
 const DRAG_THRESHOLD_PX = 3;
 const MAX_ZOOM = 32;
 const WAVEFORM_HEIGHT = 300;
+/** The waveform gives way to the lanes under it once both outgrow the panel beside them. */
+const MIN_WAVEFORM_HEIGHT = 180;
+const LANE_HEIGHT = 34;
+const PANEL_HEIGHT = 340;
 
 interface WaveformEditorModalProps {
   audioFile: AudioFile;
@@ -77,7 +86,15 @@ export function WaveformEditorModal({
   const [hover, setHover] = useState<SelectionGrab>('new');
   const [dragging, setDragging] = useState<SelectionGrab | 'pan' | null>(null);
   const [width, setWidth] = useState(0);
+  const [shownLayers, setShownLayers] = useState(loadShownLayers);
+  const [hoveredRegion, setHoveredRegion] = useState<AnalysisRegion | null>(null);
+  const analysisState = useAudioAnalysis(audioFile.buffer, shownLayers.length > 0);
+  const waveformHeight = Math.max(
+    MIN_WAVEFORM_HEIGHT,
+    Math.min(WAVEFORM_HEIGHT, PANEL_HEIGHT - LANE_HEIGHT * shownLayers.length)
+  );
 
+  const viewRef = useRef<HTMLDivElement>(null);
   const areaRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const playheadRef = useRef<HTMLDivElement>(null);
@@ -190,6 +207,24 @@ export function WaveformEditorModal({
     }
   };
 
+  /** Select a region of an analysis layer, or stretch the selection to it. */
+  const pickRegion = (region: AnalysisRegion, extend: boolean) => {
+    const position = previewRef.current?.position;
+    changeSelection(
+      extend ? extendSelection(latest.current.selection, region) : { start: region.start, end: region.end }
+    );
+    // A preview carries on where it was, or moves to the region just picked.
+    if (position !== undefined) startPreview(extend ? position : undefined);
+    areaRef.current?.focus();
+  };
+
+  const toggleLayer = (id: LayerId) => {
+    const next = shownLayers.includes(id) ? shownLayers.filter((l) => l !== id) : [...shownLayers, id];
+    setShownLayers(next);
+    saveShownLayers(next);
+    setHoveredRegion(null);
+  };
+
   const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
     const area = areaRef.current;
     if (!area || e.button !== 0) return;
@@ -273,9 +308,9 @@ export function WaveformEditorModal({
     if (!canvas || width === 0) return;
     const ratio = window.devicePixelRatio || 1;
     canvas.width = Math.round(width * ratio);
-    canvas.height = Math.round(WAVEFORM_HEIGHT * ratio);
+    canvas.height = Math.round(waveformHeight * ratio);
     drawWaveform(canvas, audioFile.buffer, view.start, view.end, '#3b82f6');
-  }, [audioFile.buffer, view, width]);
+  }, [audioFile.buffer, view, width, waveformHeight]);
 
   // Drags are followed on the document, so the pointer may leave the waveform.
   useEffect(() => {
@@ -316,11 +351,11 @@ export function WaveformEditorModal({
     };
   }, [duration]);
 
-  // The wheel zooms around the pointer; a sideways swipe pans. Registered by
-  // hand: React's wheel listener is passive and could not stop the page
-  // scrolling instead.
+  // The wheel zooms around the pointer; a sideways swipe pans, over the lanes
+  // too. Registered by hand: React's wheel listener is passive and could not
+  // stop the page scrolling instead.
   useEffect(() => {
-    const area = areaRef.current;
+    const area = viewRef.current;
     if (!area) return;
 
     const handleWheel = (e: WheelEvent) => {
@@ -405,7 +440,7 @@ export function WaveformEditorModal({
       aria-modal="true"
       className="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50 p-4"
     >
-      <div className="bg-gray-800 rounded-lg shadow-xl max-w-6xl w-full max-h-[90vh] overflow-auto">
+      <div className="bg-gray-800 rounded-lg shadow-xl max-w-7xl w-full max-h-[90vh] overflow-auto">
         {/* Header */}
         <div className="p-4 border-b border-gray-700 flex justify-between items-center">
           <div>
@@ -466,69 +501,93 @@ export function WaveformEditorModal({
             </div>
           )}
 
-          {/* Waveform, with the selection and the playhead drawn over it */}
-          <div
-            ref={areaRef}
-            tabIndex={0}
-            aria-label="Waveform: drag to select a region"
-            className={`relative w-full overflow-hidden border border-gray-700 rounded bg-gray-900 outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${cursor}`}
-            style={{ height: WAVEFORM_HEIGHT }}
-            onMouseDown={handleMouseDown}
-            onMouseMove={handleHover}
-            onMouseLeave={() => !dragRef.current && setHover('new')}
-          >
-            {/* Regions already made into clips */}
-            {taken.map((clip) => (
+          <div className="flex gap-4 items-start">
+            <div ref={viewRef} className="flex-1 min-w-0">
+              {/* Waveform, with the selection and the playhead drawn over it */}
               <div
-                key={clip.id}
-                className="absolute top-0 bottom-0 bg-gray-400/10 border-x border-gray-500/50 pointer-events-none"
-                style={{
-                  left: `${percentOf(clip.startTime)}%`,
-                  width: `${(clip.duration / span) * 100}%`,
-                }}
+                ref={areaRef}
+                tabIndex={0}
+                aria-label="Waveform: drag to select a region"
+                className={`relative w-full overflow-hidden border border-gray-700 rounded bg-gray-900 outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${cursor}`}
+                style={{ height: waveformHeight }}
+                onMouseDown={handleMouseDown}
+                onMouseMove={handleHover}
+                onMouseLeave={() => !dragRef.current && setHover('new')}
               >
-                <span className="absolute bottom-1 left-1 right-1 text-[10px] text-gray-400 truncate">
-                  {clip.name}
-                </span>
-              </div>
-            ))}
+                {/* Regions already made into clips */}
+                {taken.map((clip) => (
+                  <div
+                    key={clip.id}
+                    className="absolute top-0 bottom-0 bg-gray-400/10 border-x border-gray-500/50 pointer-events-none"
+                    style={{
+                      left: `${percentOf(clip.startTime)}%`,
+                      width: `${(clip.duration / span) * 100}%`,
+                    }}
+                  >
+                    <span className="absolute bottom-1 left-1 right-1 text-[10px] text-gray-400 truncate">
+                      {clip.name}
+                    </span>
+                  </div>
+                ))}
 
-            <canvas ref={canvasRef} className="absolute inset-0 w-full h-full pointer-events-none" />
+                <canvas ref={canvasRef} className="absolute inset-0 w-full h-full pointer-events-none" />
 
-            {selection && (
-              <div
-                className="absolute top-0 bottom-0 bg-green-500/25 border-x-2 border-green-500 pointer-events-none"
-                style={{ left: `${percentOf(selection.start)}%`, width: `${(length / span) * 100}%` }}
-              >
-                {!regionLocked && (
-                  <>
-                    {/* Grips, so the edges read as draggable rather than decorative */}
-                    <span className="absolute -left-1 top-0 w-1.5 h-4 bg-green-500" />
-                    <span className="absolute -right-1 top-0 w-1.5 h-4 bg-green-500" />
-                    <span className="absolute -left-1 bottom-0 w-1.5 h-4 bg-green-500" />
-                    <span className="absolute -right-1 bottom-0 w-1.5 h-4 bg-green-500" />
-                  </>
+                {hoveredRegion && (
+                  <div
+                    className="absolute top-0 bottom-0 bg-white/10 border-x border-white/40 pointer-events-none"
+                    style={{
+                      left: `${percentOf(hoveredRegion.start)}%`,
+                      width: `${((hoveredRegion.end - hoveredRegion.start) / span) * 100}%`,
+                    }}
+                  />
                 )}
-                <span className="absolute top-1 left-2 text-xs font-mono text-green-400 whitespace-nowrap">
-                  {seconds(selection.start)}
-                </span>
-                <span className="absolute top-5 right-2 text-xs font-mono text-green-400 whitespace-nowrap">
-                  {seconds(selection.end)}
-                </span>
-              </div>
-            )}
 
-            <div
-              ref={playheadRef}
-              className="absolute top-0 bottom-0 w-px bg-red-500 pointer-events-none"
-              style={{ display: 'none' }}
-            />
+                {selection && (
+                  <div
+                    className="absolute top-0 bottom-0 bg-green-500/25 border-x-2 border-green-500 pointer-events-none"
+                    style={{ left: `${percentOf(selection.start)}%`, width: `${(length / span) * 100}%` }}
+                  >
+                    {!regionLocked && (
+                      <>
+                        {/* Grips, so the edges read as draggable rather than decorative */}
+                        <span className="absolute -left-1 top-0 w-1.5 h-4 bg-green-500" />
+                        <span className="absolute -right-1 top-0 w-1.5 h-4 bg-green-500" />
+                        <span className="absolute -left-1 bottom-0 w-1.5 h-4 bg-green-500" />
+                        <span className="absolute -right-1 bottom-0 w-1.5 h-4 bg-green-500" />
+                      </>
+                    )}
+                    <span className="absolute top-1 left-2 text-xs font-mono text-green-400 whitespace-nowrap">
+                      {seconds(selection.start)}
+                    </span>
+                    <span className="absolute top-5 right-2 text-xs font-mono text-green-400 whitespace-nowrap">
+                      {seconds(selection.end)}
+                    </span>
+                  </div>
+                )}
+
+                <div
+                  ref={playheadRef}
+                  className="absolute top-0 bottom-0 w-px bg-red-500 pointer-events-none"
+                  style={{ display: 'none' }}
+                />
+              </div>
+              <LayerLanes
+                shown={shownLayers}
+                analysis={analysisState.analysis}
+                view={view}
+                width={width}
+                onPick={regionLocked ? undefined : pickRegion}
+                onHover={setHoveredRegion}
+              />
+              <p className="mt-1 mb-4 text-xs text-gray-500">
+                {regionLocked
+                  ? 'Shift+drag or swipe sideways to pan; the wheel zooms.'
+                  : 'Drag to select. Drag an edge, or the middle, to adjust it. Shift+drag or swipe sideways to pan; the wheel zooms.'}
+                {!regionLocked && shownLayers.length > 0 && ' Click a region in a layer to select it, Shift+click to add it.'}
+              </p>
+            </div>
+            <LayersPanel shown={shownLayers} onToggle={toggleLayer} state={analysisState} />
           </div>
-          <p className="mt-1 mb-4 text-xs text-gray-500">
-            {regionLocked
-              ? 'Shift+drag or swipe sideways to pan; the wheel zooms.'
-              : 'Drag to select. Drag an edge, or the middle, to adjust it. Shift+drag or swipe sideways to pan; the wheel zooms.'}
-          </p>
 
           {/* Listening */}
           <div className="flex items-center gap-4 mb-4 flex-wrap">

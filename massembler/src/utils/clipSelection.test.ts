@@ -3,6 +3,7 @@ import {
   MIN_SELECTION_SECONDS,
   advancePlayhead,
   dragSelection,
+  extendSelection,
   grabAt,
   panView,
   zoomView,
@@ -58,6 +59,17 @@ describe('dragSelection', () => {
   it('stays inside the file', () => {
     expect(dragSelection('new', null, 5, 30, 10)).toEqual({ start: 5, end: 10 });
     expect(dragSelection('end', origin, 6, -3, 10).start).toBe(2);
+  });
+});
+
+describe('extendSelection', () => {
+  it('takes in a region on either side, and what lies between', () => {
+    expect(extendSelection({ start: 10, end: 20 }, { start: 30, end: 40 })).toEqual({ start: 10, end: 40 });
+    expect(extendSelection({ start: 10, end: 20 }, { start: 2, end: 5 })).toEqual({ start: 2, end: 20 });
+  });
+
+  it('is the region itself when nothing is selected', () => {
+    expect(extendSelection(null, { start: 3, end: 4 })).toEqual({ start: 3, end: 4 });
   });
 });
 

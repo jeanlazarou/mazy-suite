@@ -67,6 +67,12 @@ export function dragSelection(
   return { start, end: start + length };
 }
 
+/** The selection stretched to take in a region too, or the region if there is none. */
+export function extendSelection(selection: Selection | null, region: Selection): Selection {
+  if (!selection) return { start: region.start, end: region.end };
+  return { start: Math.min(selection.start, region.start), end: Math.max(selection.end, region.end) };
+}
+
 /**
  * Zoom the view by `factor` (above 1 zooms in), keeping the time under
  * `anchor` - a fraction of the view's width - where it is. Never zooms out
