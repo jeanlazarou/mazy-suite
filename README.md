@@ -24,7 +24,7 @@ player, loaded with the demo album.
 | [gig_anim](gig_anim/) | Renders animations from track lyrics, driven by a performance definition file — for gigs and videos |
 | [track_mixer](track_mixer/) | Mixes a song's stems into a stereo mixdown by drawing level lines directly on the waveforms — no faders |
 | [groove_lab](groove_lab/) | Drum + bass composition tool (TypeScript + Tone.js): generate a groove, fix it on a grid, chain sections, export MIDI |
-| [massembler](massembler/) | Multi-track audio sequencer: cut clips from audio files, arrange them across tracks, play back and export |
+| [massembler](massembler/) | Multi-track audio sequencer: cut clips from audio files, helped by an analysis that marks sections, loudness, tempo and key, arrange them across tracks, play back and export |
 | [sequence-builder](sequence-builder/) | Track transition tester for playlist curation: listen to endings against beginnings without loading whole files |
 | [lyrics-cards](lyrics-cards/) | Browse albums and read each track's lyrics presented as cards (TypeScript) |
 | [lyrics_book](lyrics_book/) | Reads a master lyrics file — every lyric of every album, as written rather than as sung — and pages it like a book: search across words, titles and authors, and a trail of which lines were reused where (TypeScript) |

@@ -26,9 +26,8 @@ A web-based multi-track audio sequencer that allows you to upload audio files, c
   - Sections, loudness, tempo, busy / sparse, percussive / tonal, dark / bright
     and key; the **Layers** panel shows or hides each one, and remembers it
   - Click a region to select it, Shift+click to add it to the selection
-  - Runs in the browser, once per file while the app is open: nothing is
-    uploaded. Section letters and keys are estimates, and a tempo may read as
-    half or double what you feel
+  - Runs in the browser: nothing is uploaded. See
+    [Find Parts with the Layers](#2a-find-parts-with-the-layers)
 - **Clip Library**: Create and manage audio clips from uploaded files (collapsible sidebar)
   - The ▶ button on a clip plays it on its own, to find the one you want;
     one plays at a time
@@ -307,6 +306,37 @@ Once your clips are defined, collapse the library with the **«** button in its
 header — it shrinks to a rail on the left and hands the width to the timeline.
 Click the rail to bring it back.
 
+### 2a. Find Parts with the Layers
+
+![The Waveform Editor on the demo song Against Myself, all seven analysis layers shown as coloured lanes under the waveform: sections lettered A B C B A D E F, loudness, a single 120 BPM tempo, busy or sparse, percussive or tonal, dark or bright, and key. The second A section is selected, and the Layers panel on the right lists each layer with an eye button](docs/screenshots/analysis-layers.png)
+
+*"Against Myself", from the suite's [demo album](../examples/): one click on the
+second **A** selected the part that sounds like the intro.*
+
+The editor listens to a file when you open it, which takes a few seconds. Each
+layer then cuts the file into regions:
+
+| Layer | What it shows |
+|---|---|
+| **Sections** | Parts that sound alike share a letter |
+| **Loudness** | Silent, quiet, medium or loud, against the file's loud parts |
+| **Tempo** | Beats per minute, with a tick on each beat once zoomed in |
+| **Busy / sparse** | How many notes or hits a second, against the file's usual rate |
+| **Percussive / tonal** | Mostly hits, mostly held notes, or a mix |
+| **Dark / bright** | The tone, against the rest of the file |
+| **Key** | The musical key, where one stands out |
+
+- The eye buttons in the **Layers** panel show and hide the lanes. Your choice
+  is kept for next time
+- Hover over a region to see it on the waveform, with its times and details
+- Click a region to select it, or Shift+click to stretch the selection to it.
+  Then adjust the edges and create the clip as usual
+
+Take them as hints and check by ear. Sections and keys are estimates, the key
+most of all, and a tempo may read as half or double the one you feel. The layers
+cannot pick out vocals or a given instrument. They are not saved with the
+project: the file is listened to again the next time you open the app.
+
 ### 2b. Edit a Clip
 
 Click **Duplicate** on a clip to copy its region into a new library entry —
@@ -459,7 +489,6 @@ only the name can be edited. The row tells you which case applies.
 massembler/
 ├── src/
 │   ├── components/
-│   │   ├── Waveform.tsx            # Waveform with adjustable selection
 │   │   ├── ClipLibrary.tsx         # Clip management (collapsible)
 │   │   ├── WaveformEditorModal.tsx # Advanced waveform editor / clip editor
 │   │   ├── AnalysisLayers.tsx      # The editor's layers panel and lanes
