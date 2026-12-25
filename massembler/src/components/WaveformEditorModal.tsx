@@ -1,11 +1,20 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AudioFile } from '../types';
 import { useStore } from '../store';
 import { drawWaveform } from '../utils/waveformPeaks';
 import { isTextEntry } from '../utils/keyboard';
 import { useAudioAnalysis } from '../utils/analyseFile';
-import { loadShownLayers, saveShownLayers } from '../utils/analysisLayers';
-import type { AnalysisRegion, LayerId } from '../utils/audioAnalysis';
+import {
+  AnyLayerId,
+  LAYERS,
+  SERVER_LAYERS,
+  isServerLayer,
+  loadShownLayers,
+  saveShownLayers,
+} from '../utils/analysisLayers';
+import type { AnalysisRegion } from '../utils/audioAnalysis';
+import { useServerAnalysis, useServerConnection } from '../utils/useAnalysisServer';
+import { gatherLanes } from '../utils/laneData';
 import { LayerLanes, LayersPanel } from './AnalysisLayers';
 import {
   MIN_SELECTION_SECONDS,
@@ -28,7 +37,8 @@ const WAVEFORM_HEIGHT = 300;
 /** The waveform gives way to the lanes under it once both outgrow the panel beside them. */
 const MIN_WAVEFORM_HEIGHT = 180;
 const LANE_HEIGHT = 34;
-const PANEL_HEIGHT = 340;
+const PANEL_HEIGHT = 370;
+const SERVER_ROWS_HEIGHT = 112;
 
 interface WaveformEditorModalProps {
   audioFile: AudioFile;
@@ -88,10 +98,19 @@ export function WaveformEditorModal({
   const [width, setWidth] = useState(0);
   const [shownLayers, setShownLayers] = useState(loadShownLayers);
   const [hoveredRegion, setHoveredRegion] = useState<AnalysisRegion | null>(null);
-  const analysisState = useAudioAnalysis(audioFile.buffer, shownLayers.length > 0);
+  const server = useServerConnection();
+  const layers = server.url ? [...LAYERS, ...SERVER_LAYERS] : LAYERS;
+  const lanes = layers.filter((layer) => shownLayers.includes(layer.id));
+  const analysisState = useAudioAnalysis(audioFile.buffer, lanes.some((layer) => !isServerLayer(layer.id)));
+  const serverState = useServerAnalysis(audioFile.buffer, server, lanes.some((layer) => isServerLayer(layer.id)));
+  const laneData = useMemo(
+    () => gatherLanes(analysisState.analysis, serverState.analysis),
+    [analysisState.analysis, serverState.analysis]
+  );
+  const panelHeight = PANEL_HEIGHT + (server.url ? SERVER_ROWS_HEIGHT : 0);
   const waveformHeight = Math.max(
     MIN_WAVEFORM_HEIGHT,
-    Math.min(WAVEFORM_HEIGHT, PANEL_HEIGHT - LANE_HEIGHT * shownLayers.length)
+    Math.min(WAVEFORM_HEIGHT, panelHeight - LANE_HEIGHT * lanes.length)
   );
 
   const viewRef = useRef<HTMLDivElement>(null);
@@ -218,7 +237,7 @@ export function WaveformEditorModal({
     areaRef.current?.focus();
   };
 
-  const toggleLayer = (id: LayerId) => {
+  const toggleLayer = (id: AnyLayerId) => {
     const next = shownLayers.includes(id) ? shownLayers.filter((l) => l !== id) : [...shownLayers, id];
     setShownLayers(next);
     saveShownLayers(next);
@@ -440,7 +459,7 @@ export function WaveformEditorModal({
       aria-modal="true"
       className="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50 p-4"
     >
-      <div className="bg-gray-800 rounded-lg shadow-xl max-w-7xl w-full max-h-[90vh] overflow-auto">
+      <div className="bg-gray-800 rounded-lg shadow-xl max-w-7xl w-full max-h-[95vh] overflow-auto">
         {/* Header */}
         <div className="p-4 border-b border-gray-700 flex justify-between items-center">
           <div>
@@ -572,8 +591,9 @@ export function WaveformEditorModal({
                 />
               </div>
               <LayerLanes
-                shown={shownLayers}
-                analysis={analysisState.analysis}
+                layers={lanes}
+                data={laneData}
+                serverNote={server.connected ? serverState.message : server.problem ? 'No server' : 'Connecting…'}
                 view={view}
                 width={width}
                 onPick={regionLocked ? undefined : pickRegion}
@@ -583,10 +603,16 @@ export function WaveformEditorModal({
                 {regionLocked
                   ? 'Shift+drag or swipe sideways to pan; the wheel zooms.'
                   : 'Drag to select. Drag an edge, or the middle, to adjust it. Shift+drag or swipe sideways to pan; the wheel zooms.'}
-                {!regionLocked && shownLayers.length > 0 && ' Click a region in a layer to select it, Shift+click to add it.'}
+                {!regionLocked && lanes.length > 0 && ' Click a region in a layer to select it, Shift+click to add it.'}
               </p>
             </div>
-            <LayersPanel shown={shownLayers} onToggle={toggleLayer} state={analysisState} />
+            <LayersPanel
+              layers={layers}
+              shown={shownLayers}
+              onToggle={toggleLayer}
+              state={analysisState}
+              server={server}
+            />
           </div>
 
           {/* Listening */}

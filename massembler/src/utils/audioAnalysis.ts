@@ -476,7 +476,7 @@ function meanOf(values: ArrayLike<number>, first: number, last: number) {
   return count ? sum / count : NaN;
 }
 
-function quantile(values: ArrayLike<number>, q: number) {
+export function quantile(values: ArrayLike<number>, q: number) {
   const sorted = Array.from(values)
     .filter((v) => !Number.isNaN(v))
     .sort((a, b) => a - b);
@@ -620,6 +620,32 @@ function bestBeat(acf: Float64Array, fps: number, centre: number, octaves: numbe
   return best;
 }
 
+/** The same number for tempos within 4% of each other, -1 where there is none (NaN). */
+export function tempoClusters(bpms: number[]): number[] {
+  const order = bpms
+    .map((bpm, i) => ({ bpm, i }))
+    .filter(({ bpm }) => !Number.isNaN(bpm))
+    .sort((a, b) => a.bpm - b.bpm);
+  const clusters = new Array<number>(bpms.length).fill(-1);
+  let id = -1;
+  let base = 0;
+  for (const { bpm, i } of order) {
+    if (id < 0 || bpm > base * 1.04) {
+      id++;
+      base = bpm;
+    }
+    clusters[i] = id;
+  }
+  return clusters;
+}
+
+/** How a tempo is named and shaded: stronger for a faster one. */
+export const describeTempo = (bpm: number, detail: string) => ({
+  label: `${Math.round(bpm)} BPM`,
+  detail,
+  level: 0.3 + 0.7 * Math.max(0, Math.min(1, (bpm - 60) / 120)),
+});
+
 function tempoLayer(spectral: Spectral, loud: Loudness, duration: number) {
   const { grid } = spectral;
   const n = spectral.count;
@@ -675,21 +701,7 @@ function tempoLayer(spectral: Spectral, loud: Loudness, duration: number) {
     return local.fit < MIN_BEAT_FIT ? NaN : (60 * fps) / local.lag;
   });
 
-  // Tempos within 4% of each other are one tempo.
-  const order = bpms
-    .map((bpm, w) => ({ bpm, w }))
-    .filter(({ bpm }) => !Number.isNaN(bpm))
-    .sort((a, b) => a.bpm - b.bpm);
-  const cluster = new Array<number>(windows).fill(-1);
-  let id = -1;
-  let base = 0;
-  for (const { bpm, w } of order) {
-    if (id < 0 || bpm > base * 1.04) {
-      id++;
-      base = bpm;
-    }
-    cluster[w] = id;
-  }
+  const cluster = tempoClusters(bpms);
 
   const windowGrid: Grid = {
     offset: grid.offset + ((windowFrames - 1) / 2) * grid.hop,
@@ -702,11 +714,7 @@ function tempoLayer(spectral: Spectral, loud: Loudness, duration: number) {
     if (!tempos.length) return null;
     const bpm = tempos.sort((a, b) => a - b)[Math.floor(tempos.length / 2)];
     const steady = meanOf(fits, run.first, run.last) >= 0.45;
-    return {
-      label: `${Math.round(bpm)} BPM`,
-      detail: `${steady ? 'a steady beat' : 'a loose beat'}; it may feel half or twice as fast`,
-      level: 0.3 + 0.7 * Math.max(0, Math.min(1, (bpm - 60) / 120)),
-    };
+    return describeTempo(bpm, `${steady ? 'a steady beat' : 'a loose beat'}; it may feel half or twice as fast`);
   });
 
   // Each frame's beat period, from the nearest window that found a tempo.

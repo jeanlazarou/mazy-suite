@@ -88,6 +88,12 @@ App.tsx
   maths on samples; `analyseFile.ts` runs it in a worker, once per buffer, and
   `analysisLayers.ts` names and colours the layers. Results are not saved with
   the project
+- `src/utils/analysisServer.ts` / `useAnalysisServer.ts`: The optional
+  `../massembler_server` (vocals, drums, bass, other, better beats). Its layers
+  exist only once the user has set its URL, and the audio is sent only when one
+  of them is on. It answers with measurements; `stemLayers.ts` decides what
+  counts as playing, and `laneData.ts` merges both analyses. `FORMAT` must match
+  the server's
 - `src/utils/autosave.ts` / `sessionStore.ts`: Keeps the open project in
   IndexedDB a second after each change, and offers it back on startup
   (`RestoreSessionDialog`). Saving starts only after that offer is answered.

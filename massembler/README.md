@@ -2,7 +2,7 @@
 
 A web-based multi-track audio sequencer that allows you to upload audio files, create clips from selected portions, and arrange them across multiple tracks with full playback control, project management, and audio export capabilities.
 
-**▶ [Try it live](https://jeanlazarou.github.io/mazy-suite/massembler/)** — part of the [Mazy Suite](https://jeanlazarou.github.io/mazy-suite/). Everything runs in the browser; no audio is uploaded anywhere.
+**▶ [Try it live](https://jeanlazarou.github.io/mazy-suite/massembler/)** — part of the [Mazy Suite](https://jeanlazarou.github.io/mazy-suite/). Everything runs in the browser; no audio is uploaded anywhere, unless you connect a [server of your own](#vocals-drums-and-bass-the-optional-server).
 
 ![The clip library, its audio files above the clips, beside a four-track arrangement playing inside a loop: every clip shows its waveform, three clips across three tracks share an orange border and link badge marking them as one group, clips carry Cathedral, Telephone, Distant, Lo-fi and Deep effect badges, a repeated Piano clip trails its phantom copies, a green loop region spans the ruler from 6.3 s to 16.4 s, two tracks are panned left and right, and the level meter beside the master knob is lit](docs/screenshots/main-view.png)
 
@@ -26,7 +26,9 @@ A web-based multi-track audio sequencer that allows you to upload audio files, c
   - Sections, loudness, tempo, busy / sparse, percussive / tonal, dark / bright
     and key; the **Layers** panel shows or hides each one, and remembers it
   - Click a region to select it, Shift+click to add it to the selection
-  - Runs in the browser: nothing is uploaded. See
+  - Vocals, drums, bass and other instruments too, when you run the optional
+    [massembler_server](../massembler_server/)
+  - Without that server it all runs in the browser: nothing is uploaded. See
     [Find Parts with the Layers](#2a-find-parts-with-the-layers)
 - **Clip Library**: Create and manage audio clips from uploaded files (collapsible sidebar)
   - The ▶ button on a clip plays it on its own, to find the one you want;
@@ -334,8 +336,24 @@ layer then cuts the file into regions:
 
 Take them as hints and check by ear. Sections and keys are estimates, the key
 most of all, and a tempo may read as half or double the one you feel. The layers
-cannot pick out vocals or a given instrument. They are not saved with the
-project: the file is listened to again the next time you open the app.
+are not saved with the project: the file is listened to again the next time you
+open the app.
+
+#### Vocals, Drums and Bass: the Optional Server
+
+Telling a voice from a guitar takes more than a browser can do well. If you run
+[massembler_server](../massembler_server/) on your computer, the editor gains
+four more layers: **Vocals**, **Drums**, **Bass** and **Other instruments**.
+
+1. Start the server: `uv run massembler_server` in its folder
+2. At the bottom of the **Layers** panel, click **Vocals, drums…: set a server**
+   and connect to `http://localhost:8770`
+3. Switch on the layers you want
+
+The **Tempo** layer then follows the server's beats, with a taller tick on the
+first beat of each bar. The song is only sent once one of the four layers is on,
+and only to the address you gave. **Change**, then **Remove**, takes the server
+and its layers away again.
 
 ### 2b. Edit a Clip
 
@@ -505,6 +523,8 @@ massembler/
 │   ├── utils/
 │   │   ├── audioEngine.ts          # Web Audio API engine
 │   │   ├── audioAnalysis.ts        # Sections, loudness, tempo, key...
+│   │   ├── analysisServer.ts       # Talks to the optional massembler_server
+│   │   ├── stemLayers.ts           # Vocals, drums, bass... from its answer
 │   │   ├── clipEffects.ts          # Preset effect chains, shared by
 │   │   │                           #   playback and export
 │   │   ├── clipTiming.ts           # How long a track clip occupies

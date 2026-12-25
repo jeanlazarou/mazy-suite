@@ -15,8 +15,13 @@ describe('shown layers', () => {
     expect(loadShownLayers()).toEqual([]);
   });
 
+  it("remembers the server's layers too, whether or not it is there", () => {
+    saveShownLayers(['vocals', 'tempo']);
+    expect(loadShownLayers()).toEqual(['tempo', 'vocals']);
+  });
+
   it('ignores layers it does not know and storage it cannot read', () => {
-    localStorage.setItem('massembler.analysisLayers', '["vocals","key"]');
+    localStorage.setItem('massembler.analysisLayers', '["lyrics","key"]');
     expect(loadShownLayers()).toEqual(['key']);
     localStorage.setItem('massembler.analysisLayers', '{oops');
     expect(loadShownLayers()).toEqual(['sections', 'loudness']);
