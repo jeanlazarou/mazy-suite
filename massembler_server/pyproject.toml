@@ -1,0 +1,38 @@
+[project]
+name = "massembler-server"
+# single source of truth: src/massembler_server/__init__.py (see tool.hatch.version)
+dynamic = ["version"]
+description = "Optional helper for massembler: finds the vocals, drums, bass and other instruments of a song, and its beats"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "demucs>=4.1",
+    # recent enough to run demucs on the GPU of a Mac
+    "torch>=2.6",
+    "torchaudio>=2.6",
+    "beat-this>=1.1",
+    "soundfile>=0.12",
+    "numpy>=1.26",
+]
+
+[project.scripts]
+massembler_server = "massembler_server.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.version]
+path = "src/massembler_server/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/massembler_server"]
+
+[tool.uv]
+# not Intel Macs: demucs holds torch to a version too old for them
+environments = [
+    "sys_platform == 'darwin' and platform_machine == 'arm64'",
+    "sys_platform == 'linux'",
+]
