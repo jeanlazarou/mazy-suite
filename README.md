@@ -32,7 +32,7 @@ player, loaded with the demo album.
 | [twin_diff](twin_diff/) | Two recordings of one song side by side, the way a text diff shows two versions of a file: vertical waveforms, time downward, with what stayed, changed, was added or dropped marked and lined up |
 | [vox_noise_gate](vox_noise_gate/) | Noise gate for vocal takes: finds the silences between the phrases, lets you check and adjust them on the waveform, and exports a clean WAV, bit-exact everywhere else |
 | [album_studio](album_studio/) | Chooses how an album's description looks: every theme at once, drawn by the player itself, two side by side with timeline, dark and phone switches, a memory of what you tried, and a check of the album's files |
-| [lyric_desk](lyric_desk/) | Writes lyrics over a finished instrumental: loop a part, catch words as they come without stopping the music, build lines around them and compare the verses' syllables (TypeScript) |
+| [lyric_desk](lyric_desk/) | Writes lyrics over a finished instrumental: loop a part, catch words as they come without stopping the music, build lines around them, compare the verses' syllables, and record yourself singing each part (TypeScript) |
 
 ### Desktop & command line
 

@@ -3,6 +3,8 @@ const KEYS: [string, string][] = [
   ['Ctrl + Space', 'Play or pause while typing'],
   ['Enter', 'Catch a word at this moment; Enter again keeps it'],
   ['Shift + Enter', 'In the catch field: keep it as a loose scrap'],
+  ['R', 'Record; again, or Space, to stop'],
+  ['V', 'Kept takes heard or not'],
   ['L', 'Loop on or off'],
   ['C', 'Click on or off'],
   ['← →', 'Previous or next bar'],
@@ -46,6 +48,8 @@ export const Help = ({ onClose }: { onClose: () => void }) => (
       <List keys={LINE_KEYS} />
       <h3>On the waveform</h3>
       <p>Drag to loop a stretch; it follows the beats, unless you hold Alt. Click to go to a moment.</p>
+      <h3>On a take</h3>
+      <p>Drag to keep only that stretch. Click to listen from there.</p>
       <p>On a Mac, ⌘ works for Ctrl, except with Space.</p>
     </section>
   </div>

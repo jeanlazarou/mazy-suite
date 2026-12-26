@@ -1,6 +1,9 @@
 /** What the buttons and keys do: the store, the player and the storage together. */
 import { analyse } from './audio/analyse.ts'
 import { audioContext, player } from './audio/player.ts'
+import { recorder } from './audio/recorder.ts'
+import { heldSounds, holdSounds, soundBuffer } from './audio/sounds.ts'
+import { encodeWav, placeInSong } from './audio/wav.ts'
 import { barTimes, snapTo } from './model/grid.ts'
 import {
   addScrap,
@@ -15,11 +18,13 @@ import {
   setGrid,
   splitSection,
 } from './model/song.ts'
-import type { Grid, Loop, Song } from './model/types.ts'
+import { soundOf } from './model/takes.ts'
+import type { Grid, Loop, Song, Take } from './model/types.ts'
+import { isRecording, refreshVoices, startRecording } from './record.ts'
 import { follow, flush } from './storage/autosave.ts'
 import { createSong, deleteSong, listSongs, readSong, writeAudio } from './storage/db.ts'
 import { download, EXTENSION, fileNameOf, packSong, unpackSong } from './storage/songFile.ts'
-import { amend, correctSyllables, edit, endEdit, redo, say, setView, undo, useStore } from './store.ts'
+import { amend, changeTakes, correctSyllables, edit, endEdit, redo, rememberReverb, say, setView, undo, useStore } from './store.ts'
 
 const state = useStore.getState
 const set = useStore.setState
@@ -32,14 +37,17 @@ export const MIN_LOOP = 0.25
 export async function showSongs() {
   if (state().song) {
     player.pause()
+    endAudition()
+    recorder.close()
     setView({ position: player.position })
     await flush()
     // Leaving would drop the only copy of the latest words.
     if (state().saved === 'failed') return say('This song could not be stored in the browser. Save it as a file first.')
     player.load(null)
+    holdSounds(new Map())
   }
   opening++
-  set({ song: null, buffer: null, playing: false, capture: null, analysing: null, past: [], future: [] })
+  set({ song: null, buffer: null, playing: false, capture: null, micPanel: false, analysing: null, past: [], future: [] })
   await refreshSongs()
 }
 
@@ -63,6 +71,7 @@ export async function openSong(id: string) {
   if (mine !== opening) return
   if (!stored) return refreshSongs()
   follow(stored.song, stored.rev)
+  holdSounds(stored.sounds)
   endEdit()
   player.load(null)
   set({ song: stored.song, buffer: null, audio: 'loading', past: [], future: [], saved: 'saved', capture: null, analysing: null })
@@ -85,6 +94,7 @@ async function loadAudio(blob: Blob, mine: number) {
   applyLoop()
   player.seek(song.view.position)
   set({ buffer, audio: 'ready' })
+  refreshVoices()
   if (!song.grid) await listen(buffer, mine)
 }
 
@@ -144,13 +154,13 @@ async function importAudio(file: File) {
 }
 
 async function importSong(file: File) {
-  const { song, corrections } = await unpackSong(file)
+  const { song, corrections, sounds } = await unpackSong(file)
   // Counts corrected here win over the file's.
   correctSyllables({ ...corrections, ...state().corrections })
   // Never over the song already here: it may hold newer words.
   const existing = await readSong(song.id)
   const copy = existing ? { ...song, id: newId(), title: `${song.title} (from file)` } : song
-  await createSong(copy, existing?.audio ?? null)
+  await createSong(copy, existing?.audio ?? null, sounds)
   return copy.id
 }
 
@@ -179,7 +189,7 @@ export async function saveFile() {
   const { song, corrections } = state()
   if (!song) return
   const filed = { ...song, filedAt: Date.now() }
-  download(await packSong(filed, corrections), fileNameOf(filed))
+  download(await packSong(filed, corrections, heldSounds()), fileNameOf(filed))
   amend((now) => (now.id === song.id ? { ...now, filedAt: filed.filedAt } : now))
 }
 
@@ -187,6 +197,7 @@ export async function saveFile() {
 
 export function togglePlay() {
   if (state().audio !== 'ready') return
+  if (isRecording()) return stopRecording()
   if (player.playing) {
     player.pause()
     setView({ position: player.position })
@@ -206,10 +217,14 @@ export function currentLoop(song: Song): Loop | null {
   return song.view.loop ?? (song.view.sectionId ? sectionLoop(song, song.view.sectionId) : null)
 }
 
-/** Gives the player the loop the view asks for. */
+/** What goes round: the take being listened to, else what the view asks for. */
+export function soundingLoop(song: Song, audition: { loop: Loop } | null): Loop | null {
+  return audition?.loop ?? (song.view.looping ? currentLoop(song) : null)
+}
+
 export function applyLoop() {
-  const { song } = state()
-  player.setLoop(song?.view.looping ? currentLoop(song) : null)
+  const { song, audition } = state()
+  player.setLoop(song && soundingLoop(song, audition))
 }
 
 export function seek(time: number) {
@@ -221,6 +236,7 @@ export function selectSection(id: string) {
   const { song } = state()
   const loop = song && sectionLoop(song, id)
   if (!loop) return
+  endAudition()
   setView({ sectionId: id, loop: null })
   applyLoop()
   if (player.position < loop.start || player.position >= loop.end) seek(loop.start)
@@ -235,6 +251,7 @@ export function stepSection(by: -1 | 1) {
 
 export function loopStretch(loop: Loop | null) {
   if (loop && loop.end - loop.start < MIN_LOOP) return
+  endAudition()
   setView({ loop, ...(loop ? { looping: true } : {}) })
   applyLoop()
   if (loop && !player.playing) seek(loop.start)
@@ -243,6 +260,7 @@ export function loopStretch(loop: Loop | null) {
 export function toggleLooping() {
   const { song } = state()
   if (!song) return
+  endAudition()
   setView({ looping: !song.view.looping })
   applyLoop()
 }
@@ -251,7 +269,9 @@ export function toggleLooping() {
 export function goTo(time: number) {
   const { song } = state()
   if (!song) return
-  const loop = song.view.looping ? currentLoop(song) : null
+  const { audition } = state()
+  if (audition && (time < audition.loop.start || time >= audition.loop.end)) endAudition()
+  const loop = soundingLoop(song, state().audition)
   if (loop && (time < loop.start || time >= loop.end)) {
     setView({ looping: false })
     applyLoop()
@@ -269,7 +289,7 @@ export function stepBar(by: -1 | 1) {
     by > 0
       ? (bars.find((t) => t > now + 0.05) ?? song.audio.duration)
       : (bars.filter((t) => t < now - 0.4).pop() ?? 0)
-  const loop = song.view.looping ? currentLoop(song) : null
+  const loop = soundingLoop(song, state().audition)
   seek(loop ? Math.min(Math.max(target, loop.start), loop.end - 0.05) : target)
 }
 
@@ -281,6 +301,93 @@ export function setClick(clickOn: boolean) {
 export function setVolume(volume: number) {
   player.setVolume(volume)
   set({ volume })
+}
+
+/* ---------------------------------------------------------------- takes */
+
+export function toggleRecording() {
+  if (isRecording()) return stopRecording()
+  const { song } = state()
+  if (!song) return
+  endAudition()
+  void startRecording(song.view.looping ? currentLoop(song) : null)
+}
+
+/** Stops the music too, and goes back to where the part starts, ready to listen. */
+function stopRecording() {
+  player.pause()
+  set({ playing: false })
+  const { song } = state()
+  const loop = song?.view.looping ? currentLoop(song) : null
+  if (loop) seek(loop.start)
+}
+
+/** Listens to one take, round and round; again to stop. */
+export function toggleAudition(take: Take) {
+  const { audition, playing } = state()
+  if (isRecording()) stopRecording()
+  if (audition?.takeId === take.id && playing) {
+    togglePlay()
+    endAudition()
+    return
+  }
+  const sound = soundOf(take)
+  const start = Math.max(sound.start, Math.min(take.range.start, take.keep?.start ?? Infinity), 0)
+  const end = Math.min(sound.end, Math.max(take.range.end, take.keep?.end ?? 0), state().song!.audio.duration)
+  if (end - start < MIN_LOOP) return
+  player.pause()
+  set({ audition: { takeId: take.id, loop: { start, end } } })
+  applyLoop()
+  seek(start)
+  player.play()
+  set({ playing: player.playing })
+}
+
+export function endAudition() {
+  if (!state().audition) return
+  set({ audition: null })
+  applyLoop()
+}
+
+export function setVoice(voiceOn: boolean) {
+  set({ voiceOn })
+}
+
+export function setVoiceVolume(voiceVolume: number) {
+  player.setVoiceVolume(voiceVolume)
+  set({ voiceVolume })
+}
+
+export function setReverb(reverb: number) {
+  player.setReverb(reverb)
+  rememberReverb(reverb)
+}
+player.setReverb(state().reverb)
+
+export function setMusic(musicOn: boolean) {
+  player.setMusic(musicOn)
+  set({ musicOn })
+}
+
+/** Puts takes in the deleted list. */
+export function deleteTakes(ids: string[]) {
+  if (ids.includes(state().audition?.takeId ?? '')) endAudition()
+  changeTakes((takes) => takes.map((t) => (ids.includes(t.id) ? { ...t, deleted: true } : t)))
+}
+
+export const bringBack = (id: string) => changeTakes((takes) => takes.map((t) => (t.id === id ? { ...t, deleted: false } : t)))
+
+/** For good: the storage lets go of their sound with the next save. */
+export const emptyDeleted = () => changeTakes((takes) => takes.filter((t) => !t.deleted))
+
+/** The kept stretch of a take, or all it was recorded over, for a DAW. */
+export async function saveTake(take: Take) {
+  const { song } = state()
+  const buffer = await soundBuffer(take.id)
+  if (!song || !buffer) return say('The sound of this take is missing.')
+  const sound = soundOf(take)
+  const track = placeInSong(buffer.getChannelData(0), buffer.sampleRate, sound.start, take.keep ?? take.range)
+  download(encodeWav(track, buffer.sampleRate), fileNameOf(song).replace(EXTENSION, ` - take ${take.number}.wav`))
 }
 
 /* ------------------------------------------------------------- song map */

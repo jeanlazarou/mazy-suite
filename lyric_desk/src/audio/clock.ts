@@ -5,7 +5,7 @@ export interface Run {
   /** Audio-clock time at which it started, and the song position it started from. */
   startedAt: number
   from: number
-  /** `from` always lies inside it. */
+  /** `from` never lies past its end, but may come before it: the music leading in. */
   loop: Loop | null
 }
 

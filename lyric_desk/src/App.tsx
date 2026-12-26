@@ -7,12 +7,15 @@ import {
   startCapture,
   stepBar,
   stepSection,
+  setVoice,
   toggleLooping,
   togglePlay,
+  toggleRecording,
   undoEdit,
 } from './actions.ts'
 import { Desk } from './components/Desk.tsx'
 import { Help } from './components/Help.tsx'
+import { MicPanel } from './components/MicPanel.tsx'
 import { SongList } from './components/SongList.tsx'
 import { say, useStore } from './store.ts'
 
@@ -26,6 +29,8 @@ const KEYS: Record<string, () => void> = {
   Enter: startCapture,
   l: toggleLooping,
   c: () => setClick(!useStore.getState().clickOn),
+  r: toggleRecording,
+  v: () => setVoice(!useStore.getState().voiceOn),
   ArrowLeft: () => stepBar(-1),
   ArrowRight: () => stepBar(1),
   ArrowUp: () => stepSection(-1),
@@ -35,6 +40,7 @@ const KEYS: Record<string, () => void> = {
 export function App() {
   const open = useStore((s) => s.song !== null)
   const message = useStore((s) => s.message)
+  const micPanel = useStore((s) => s.micPanel)
   const [dropping, setDropping] = useState(false)
   const [help, setHelp] = useState(false)
 
@@ -43,7 +49,8 @@ export function App() {
       const command = event.ctrlKey || event.metaKey
       const key = event.key.length === 1 ? event.key.toLowerCase() : event.key
       if (key === 'Escape') setHelp(false)
-      if (!useStore.getState().song) return
+      // The microphone panel has its own keys.
+      if (!useStore.getState().song || useStore.getState().micPanel) return
       if (command && key === 's') {
         event.preventDefault()
         void saveFile()
@@ -107,6 +114,7 @@ export function App() {
       }}
     >
       {open ? <Desk onHelp={() => setHelp(true)} /> : <SongList />}
+      {micPanel && <MicPanel />}
       {help && <Help onClose={() => setHelp(false)} />}
       {dropping && <div className="drop-veil">Drop it here</div>}
       {message && (

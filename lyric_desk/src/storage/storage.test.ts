@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto'
 import { describe, expect, it } from 'vitest'
 import { insertLines, newLine, newSong } from '../model/song.ts'
+import type { Song, Take } from '../model/types.ts'
 import { ConflictError, createSong, deleteSong, listSongs, readSong, writeSong } from './db.ts'
 import { fileNameOf, packSong, unpackSong } from './songFile.ts'
 
@@ -32,12 +33,48 @@ describe('songs in the browser', () => {
   })
 })
 
+const take = (id: string, deleted = false): Take => ({
+  id, number: 1, start: 0, duration: 2, range: { start: 0, end: 2 }, keep: null, keptAt: 0, nudge: 0,
+  measured: true, words: [], createdAt: 1, deleted,
+})
+const sounds = new Map(['a', 'b'].map((id) => [id, new Blob([id])]))
+const soundsOf = async (id: string) => [...(await readSong(id))!.sounds.keys()]
+
+describe('takes', () => {
+  it('go in and out with the song that holds them, and touch no other', async () => {
+    const [one, other]: Song[] = ['One.mp3', 'Other.mp3'].map((name) => ({ ...newSong(name, 60), takes: [take('a')] }))
+    await createSong(one, audio, sounds)
+    await createSong(other, audio, sounds)
+    const both = { ...one, takes: [take('a', true), take('b')] }
+    await writeSong(both, 1, sounds)
+    expect(await soundsOf(one.id)).toEqual(['a', 'b'])
+    await writeSong({ ...both, takes: [take('b')] }, 2, sounds)
+    expect(await soundsOf(one.id)).toEqual(['b'])
+    await deleteSong(one.id)
+    expect(await soundsOf(other.id)).toEqual(['a'])
+  })
+  it('are not lost to a tab that has not seen them', async () => {
+    const song = newSong('One.mp3', 60)
+    await createSong(song, audio)
+    await writeSong({ ...song, takes: [take('a')] }, 1, sounds)
+    await expect(writeSong({ ...song, notes: 'old tab' }, 1)).rejects.toBeInstanceOf(ConflictError)
+    expect(await soundsOf(song.id)).toEqual(['a'])
+  })
+})
+
 describe('songs as files', () => {
+  it('carry the takes not deleted, with their sound', async () => {
+    const song = { ...newSong('One.mp3', 60), takes: [take('a', true), take('b')] }
+    const back = await unpackSong(await packSong(song, {}, sounds))
+    expect(back.song.takes.map((t) => t.id)).toEqual(['b'])
+    expect(await back.sounds.get('b')!.text()).toBe('b')
+    expect(back.sounds.size).toBe(1)
+  })
   it('come back the same, with the counts they use', async () => {
     const blank = newSong('Paper Boats.mp3', 60)
     const song = insertLines(blank, blank.sections[0].id, 0, [newLine('Fire on the water', 2)])
-    const back = await unpackSong(await packSong(song, { fire: 1, unused: 9 }))
-    expect(back).toEqual({ song, corrections: { fire: 1 } })
+    const back = await unpackSong(await packSong(song, { fire: 1, unused: 9 }, new Map()))
+    expect(back).toEqual({ song, corrections: { fire: 1 }, sounds: new Map() })
   })
   it('refuse anything else', async () => {
     await expect(unpackSong(new Blob(['not a zip']))).rejects.toThrow('not a Lyric Desk song')

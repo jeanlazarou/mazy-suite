@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
-import { currentLoop, endCapture, goTo, loopStretch, MIN_LOOP, seek, toBeat } from '../actions.ts'
+import { endCapture, goTo, loopStretch, MIN_LOOP, seek, soundingLoop, toBeat } from '../actions.ts'
 import { drawWaveform } from '../audio/waveform.ts'
 import { beatPlaces } from '../model/grid.ts'
 import { changeScrap, indexOfSection, placeLine, sectionEnd } from '../model/song.ts'
@@ -39,6 +39,8 @@ export function PartView() {
   const song = useStore((s) => s.song!)
   const buffer = useStore((s) => s.buffer)
   const capture = useStore((s) => s.capture)
+  const audition = useStore((s) => s.audition)
+  const recording = useStore((s) => s.recording)
   const [drawn, setDrawn] = useState<Loop | null>(null)
   const area = useRef<HTMLDivElement>(null)
   const playhead = useRef<HTMLDivElement>(null)
@@ -107,7 +109,7 @@ export function PartView() {
     })
   }
 
-  const loop = drawn ?? (view.looping ? currentLoop(song) : null)
+  const loop = drawn ?? soundingLoop(song, audition)
   const bars = grid ? grid.beats.filter((beat, i) => beatPlaces(grid)[i] === 0 && beat >= from - 0.01 && beat < to) : []
   const everyBar = Math.max(1, Math.ceil(bars.length / 24))
   const placed = section.lines
@@ -116,7 +118,7 @@ export function PartView() {
     .sort((a, b) => a.start - b.start)
 
   return (
-    <section className="part" aria-label="The part being worked on">
+    <section className={`part${recording ? ` recording ${recording.phase}` : ''}`} aria-label="The part being worked on">
       <div className="part-area" ref={area}>
         <div className="part-bars">
           {bars.map((time, i) => i % everyBar === 0 && <span key={time} style={{ left: percent(time) }}>{moment(grid, time).split('.')[0]}</span>)}

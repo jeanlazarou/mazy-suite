@@ -13,6 +13,14 @@ describe('the playing position', () => {
   })
 })
 
+describe('a lead-in before the loop', () => {
+  const led: Run = { startedAt: 100, from: 8, loop: { start: 10, end: 14 } }
+  it('runs into it, then goes round', () => {
+    expect([101, 103, 106, 109, 110].map((t) => positionAt(led, t))).toEqual([9, 11, 10, 13, 10])
+    expect(stretchesBetween(led, 100, 107).map((s) => [s.from, s.to, s.jumped])).toEqual([[8, 14, false], [10, 11, true]])
+  })
+})
+
 describe('stretches ahead', () => {
   it('cut at each jump back', () => {
     expect(stretchesBetween(looped, 102, 108)).toEqual([

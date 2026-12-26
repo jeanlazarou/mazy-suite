@@ -1,5 +1,6 @@
-/** A song as one downloadable file: a ZIP, so that recordings can join the words later. */
+/** A song as one downloadable file: a ZIP of the words, the map and the takes. */
 import JSZip from 'jszip'
+import { upgrade } from '../model/song.ts'
 import type { Song } from '../model/types.ts'
 import { countWords, type Corrections } from '../text/syllables.ts'
 
@@ -12,7 +13,9 @@ interface Contents {
   corrections: Corrections
 }
 
-export async function packSong(song: Song, corrections: Corrections): Promise<Blob> {
+/** `sounds` holds the takes' recordings. Deleted takes stay behind. */
+export async function packSong(all: Song, corrections: Corrections, sounds: ReadonlyMap<string, Blob>): Promise<Blob> {
+  const song = { ...all, takes: all.takes.filter((take) => !take.deleted) }
   const used: Corrections = {}
   for (const section of song.sections) {
     for (const line of section.lines) {
@@ -21,13 +24,18 @@ export async function packSong(song: Song, corrections: Corrections): Promise<Bl
   }
   const zip = new JSZip()
   zip.file('song.json', JSON.stringify({ app: 'lyric_desk', song, corrections: used } satisfies Contents, null, 2))
+  for (const { id } of song.takes) {
+    const sound = sounds.get(id)
+    if (sound) zip.file(`takes/${id}.wav`, await sound.arrayBuffer())
+  }
   return zip.generateAsync({ type: 'blob', compression: 'DEFLATE' })
 }
 
-export async function unpackSong(file: Blob): Promise<{ song: Song; corrections: Corrections }> {
+export async function unpackSong(file: Blob): Promise<{ song: Song; corrections: Corrections; sounds: Map<string, Blob> }> {
   let contents: Contents
+  let zip: JSZip
   try {
-    const zip = await JSZip.loadAsync(await file.arrayBuffer())
+    zip = await JSZip.loadAsync(await file.arrayBuffer())
     contents = JSON.parse(await zip.file('song.json')!.async('string'))
   } catch {
     throw new Error('not a Lyric Desk song')
@@ -36,8 +44,14 @@ export async function unpackSong(file: Blob): Promise<{ song: Song; corrections:
   if (app !== 'lyric_desk' || !Array.isArray(song?.sections) || !song.sections.length || !Array.isArray(song.scraps)) {
     throw new Error('not a Lyric Desk song')
   }
-  if (song.format !== 1) throw new Error('made by a newer version of Lyric Desk')
-  return { song, corrections: corrections ?? {} }
+  if (song.format > 2) throw new Error('made by a newer version of Lyric Desk')
+  const upgraded = upgrade(song)
+  const sounds = new Map<string, Blob>()
+  for (const { id } of upgraded.takes) {
+    const sound = await zip.file(`takes/${id}.wav`)?.async('arraybuffer')
+    if (sound) sounds.set(id, new Blob([sound], { type: 'audio/wav' }))
+  }
+  return { song: upgraded, corrections: corrections ?? {}, sounds }
 }
 
 export const fileNameOf = (song: Song) => `${song.title.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'song'}${EXTENSION}`

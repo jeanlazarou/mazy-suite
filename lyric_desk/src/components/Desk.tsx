@@ -1,10 +1,12 @@
 import { useRef } from 'react'
-import { addFiles, saveFile, setClick, setVolume, showSongs, toggleLooping, togglePlay } from '../actions.ts'
+import { addFiles, saveFile, setClick, setVolume, showSongs, toggleLooping, togglePlay, toggleRecording } from '../actions.ts'
 import { sectionIndexAt } from '../model/song.ts'
 import { player } from '../audio/player.ts'
+import { recorder } from '../audio/recorder.ts'
 import { edit, setView, useStore } from '../store.ts'
 import { clock, moment } from './format.ts'
 import { useAtPlayhead, usePlayhead } from './hooks.ts'
+import { Level } from './Level.tsx'
 import { MapTools } from './MapTools.tsx'
 import { PartView } from './PartView.tsx'
 import { Side } from './Side.tsx'
@@ -69,6 +71,7 @@ export function Desk({ onHelp }: { onHelp: () => void }) {
     saved: useStore((s) => s.saved),
     analysing: useStore((s) => s.analysing),
   }
+  const recording = useStore((s) => s.recording)
   useFollow()
 
   return (
@@ -87,11 +90,23 @@ export function Desk({ onHelp }: { onHelp: () => void }) {
           <button className="primary play" disabled={audio !== 'ready'} onClick={togglePlay} title="Space">
             {playing ? 'Pause' : 'Play'}
           </button>
+          <button
+            className={`record${recording ? ' on' : ''}`}
+            aria-pressed={recording !== null}
+            disabled={audio !== 'ready'}
+            onClick={toggleRecording}
+            title="R"
+          >
+            {recording ? 'Stop' : 'Record'}
+          </button>
           <button aria-pressed={looping} onClick={toggleLooping} title="L">
             Loop
           </button>
           <button aria-pressed={clickOn} onClick={() => setClick(!clickOn)} title="C">
             Click
+          </button>
+          <button onClick={() => useStore.setState({ micPanel: true })} disabled={recording !== null}>
+            Microphone
           </button>
           <Position />
           <label className="volume" title="Volume of the instrumental">
@@ -111,6 +126,13 @@ export function Desk({ onHelp }: { onHelp: () => void }) {
       </header>
 
       {audio === 'missing' && <MissingAudio />}
+      {recording && (
+        <p className="recording-now" role="status">
+          <b>{recording.phase === 'lead' ? 'Get ready…' : 'Recording'}</b>
+          {recording.takes > 0 && <span>{recording.takes === 1 ? '1 take' : `${recording.takes} takes`} so far</span>}
+          <Level side={recorder.settings.channel === 'right' ? 1 : 0} />
+        </p>
+      )}
       <SongMap />
       <MapTools />
       {analysing !== null && (

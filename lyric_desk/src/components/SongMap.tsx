@@ -1,17 +1,18 @@
 import { useRef, type PointerEvent } from 'react'
-import { currentLoop, dragSectionStart, dropSectionStart, goTo, selectSection } from '../actions.ts'
+import { dragSectionStart, dropSectionStart, goTo, selectSection, soundingLoop } from '../actions.ts'
 import { drawWaveform } from '../audio/waveform.ts'
 import { progressOf, sectionEnd, sectionIndexAt, sectionTitle } from '../model/song.ts'
 import { useStore } from '../store.ts'
 import { clock, hueOf } from './format.ts'
 import { startDrag, useCanvas, usePlayhead } from './hooks.ts'
 
-const PROGRESS = { empty: 'nothing yet', scraps: 'scraps', words: 'words' }
+const PROGRESS = { empty: 'nothing yet', scraps: 'scraps', words: 'words', sung: 'sung' }
 
 /** The whole song: its parts, how far each one has got, and its waveform. */
 export function SongMap() {
   const song = useStore((s) => s.song!)
   const buffer = useStore((s) => s.buffer)
+  const audition = useStore((s) => s.audition)
   const { duration } = song.audio
   const lane = useRef<HTMLDivElement>(null)
   const playhead = useRef<HTMLDivElement>(null)
@@ -36,7 +37,7 @@ export function SongMap() {
       onEnd: (moved) => moved && dropSectionStart(),
     })
   }
-  const loop = song.view.looping ? currentLoop(song) : null
+  const loop = soundingLoop(song, audition)
 
   return (
     <section className="map" aria-label="Song map">

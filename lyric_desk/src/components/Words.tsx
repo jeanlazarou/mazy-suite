@@ -22,6 +22,7 @@ import { countLine, countWords } from '../text/syllables.ts'
 import { hueOf, moment } from './format.ts'
 import { useAtPlayhead } from './hooks.ts'
 import { SCRAP_TYPE, ScrapNote } from './ScrapNote.tsx'
+import { Takes } from './Takes.tsx'
 
 const NAMES = ['Intro', 'Verse 1', 'Verse 2', 'Verse 3', 'Pre-chorus', 'Chorus', 'Bridge', 'Break', 'Solo', 'Outro']
 
@@ -270,6 +271,7 @@ export function Words() {
       >
         Write a line
       </button>
+      <Takes index={index} />
     </section>
   )
 }

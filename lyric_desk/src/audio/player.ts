@@ -2,23 +2,35 @@
  * Plays one song, looping without a gap, with a click on the beats.
  *
  * The loop is the browser's own, so it is exact. What has to be timed besides
- * it - the clicks, and a short dip hiding the jump back - is scheduled a
- * little ahead of the audio clock.
+ * it - the clicks, the takes, and a short dip hiding the jump back - is
+ * scheduled a little ahead of the audio clock.
  */
 import { beatPlaces } from '../model/grid.ts'
 import type { Grid, Loop } from '../model/types.ts'
 import { positionAt, stretchesBetween, type Run } from './clock.ts'
+import { impulse } from './reverb.ts'
 
 /** Longer than the one second a hidden tab may sleep between two timers. */
 const AHEAD_S = 1.3
 const TICK_MS = 100
 const FADE_S = 0.006
 
+/** A stretch of song with a voice over it. */
+export interface Voice {
+  start: number
+  end: number
+  buffer: AudioBuffer
+  /** Song time of the buffer's first sample. */
+  offset: number
+}
+
 let context: AudioContext | null = null
 export const audioContext = () => (context ??= new AudioContext())
 
 export class Player {
   onEnded: () => void = () => {}
+  /** Just before the playing run is cut short, by a pause, a jump or another loop. */
+  onInterrupt: (run: Run) => void = () => {}
 
   private buffer: AudioBuffer | null = null
   private output: GainNode | null = null
@@ -26,6 +38,11 @@ export class Player {
   private source: AudioBufferSourceNode | null = null
   private sourceGain: GainNode | null = null
   private clicks: AudioNode | null = null
+  private countIn: AudioNode | null = null
+  private voiceOutput: GainNode | null = null
+  private reverbOutput: GainNode | null = null
+  private voiceBus: GainNode | null = null
+  private voices: Voice[] = []
   private run: Run | null = null
   private resting = 0
   private loop: Loop | null = null
@@ -34,6 +51,13 @@ export class Player {
   private timer: ReturnType<typeof setInterval> | undefined
   private volume = 1
   private clickOn = false
+  private voiceVolume = 1
+  private reverb = 0
+  private musicOn = true
+
+  get currentRun(): Run | null {
+    return this.run
+  }
 
   get playing() {
     return this.run !== null
@@ -52,9 +76,33 @@ export class Player {
     this.resting = 0
     this.loop = null
     this.beats = []
+    this.voices = []
   }
 
   play() {
+    this.begin(() => this.start(this.resting))
+  }
+
+  /**
+   * Plays towards `target`, starting `lead` seconds before it, even when that
+   * is outside the loop. Where the song has no room for it, clicks a `beat`
+   * apart are heard first instead.
+   */
+  playInto(target: number, lead: number, beat: number) {
+    this.begin(() => {
+      if (target - lead > -0.05) return this.start(Math.max(0, target - lead), 0, true)
+      const count = Math.max(1, Math.round(lead / beat))
+      const now = audioContext().currentTime + 0.1
+      const early = audioContext().createGain()
+      early.gain.value = 0.5
+      early.connect(audioContext().destination)
+      this.start(target, 0.1 + count * beat, true)
+      this.countIn = early
+      for (let i = 0; i < count; i++) this.click(now + i * beat, i === 0, early)
+    })
+  }
+
+  private begin(start: () => void) {
     if (!this.buffer || this.run) return
     const ctx = audioContext()
     void ctx.resume()
@@ -63,15 +111,22 @@ export class Player {
       this.output.connect(ctx.destination)
       this.clickOutput = ctx.createGain()
       this.clickOutput.connect(ctx.destination)
+      this.voiceOutput = ctx.createGain()
+      this.voiceOutput.connect(ctx.destination)
+      this.reverbOutput = ctx.createGain()
+      this.voiceOutput.connect(this.room(ctx)).connect(this.reverbOutput).connect(ctx.destination)
       this.setVolume(this.volume)
       this.setClick(this.clickOn)
+      this.setVoiceVolume(this.voiceVolume)
+      this.setReverb(this.reverb)
     }
-    this.start(this.resting)
+    start()
     this.timer = setInterval(() => this.schedule(), TICK_MS)
   }
 
   pause() {
     if (!this.run) return
+    this.onInterrupt(this.run)
     this.resting = this.position
     this.silence()
     this.run = null
@@ -81,6 +136,7 @@ export class Player {
   seek(time: number) {
     const position = Math.min(Math.max(0, time), this.buffer?.duration ?? 0)
     if (this.run) {
+      this.onInterrupt(this.run)
       this.silence()
       this.start(position)
     } else {
@@ -91,6 +147,7 @@ export class Player {
   /** Playing outside a loop when it is set moves to its start. */
   setLoop(loop: Loop | null) {
     if (loop?.start === this.loop?.start && loop?.end === this.loop?.end) return
+    if (this.run) this.onInterrupt(this.run)
     this.loop = loop
     if (!this.run) return
     const position = this.position
@@ -103,13 +160,46 @@ export class Player {
     this.beats = grid ? grid.beats.map((time, i) => ({ time, first: places[i] === 0 })) : []
     if (!this.run) return
     this.newClicks()
-    this.scheduledUntil = audioContext().currentTime
-    this.schedule(true)
+    this.plan(audioContext().currentTime, this.scheduledUntil, { clicks: true })
+  }
+
+  /** What is to be sung over the song, never two at once. */
+  setVoices(voices: Voice[]) {
+    this.voices = voices
+    if (!this.run) return
+    this.newVoices()
+    this.plan(audioContext().currentTime + 0.01, this.scheduledUntil, { voices: true, begins: true })
+  }
+
+  setVoiceVolume(volume: number) {
+    this.voiceVolume = volume
+    if (this.voiceOutput) this.voiceOutput.gain.value = volume
+  }
+
+  /** 0 for the voice as recorded, 1 for as much room as voice. */
+  setReverb(amount: number) {
+    this.reverb = amount
+    if (this.reverbOutput) this.reverbOutput.gain.value = amount
+  }
+
+  private room(ctx: AudioContext): AudioNode {
+    const sides = impulse(ctx.sampleRate)
+    const buffer = ctx.createBuffer(2, sides[0].length, ctx.sampleRate)
+    sides.forEach((samples, i) => buffer.copyToChannel(samples, i))
+    const room = ctx.createConvolver()
+    room.normalize = false
+    room.buffer = buffer
+    return room
+  }
+
+  setMusic(on: boolean) {
+    this.musicOn = on
+    this.setVolume(this.volume)
   }
 
   setVolume(volume: number) {
     this.volume = volume
-    if (this.output) this.output.gain.value = volume
+    if (this.output) this.output.gain.value = this.musicOn ? volume : 0
   }
 
   setClick(on: boolean) {
@@ -117,11 +207,12 @@ export class Player {
     if (this.clickOutput) this.clickOutput.gain.value = on ? 0.5 : 0
   }
 
-  private start(from: number) {
+  /** `asIs` starts there even when the loop is elsewhere ahead. */
+  private start(from: number, wait = 0.02, asIs = false) {
     const ctx = audioContext()
     const loop = this.loop
-    const position = loop && (from < loop.start || from >= loop.end - 0.01) ? loop.start : from
-    const at = ctx.currentTime + 0.02
+    const position = loop && !asIs && (from < loop.start || from >= loop.end - 0.01) ? loop.start : from
+    const at = ctx.currentTime + wait
 
     const source = ctx.createBufferSource()
     source.buffer = this.buffer
@@ -146,6 +237,7 @@ export class Player {
     this.sourceGain = gain
     this.run = { startedAt: at, from: position, loop }
     this.newClicks()
+    this.newVoices()
     this.scheduledUntil = at
     this.schedule()
   }
@@ -157,6 +249,9 @@ export class Player {
     this.sourceGain = null
     this.clicks?.disconnect()
     this.clicks = null
+    this.countIn?.disconnect()
+    this.countIn = null
+    this.dropVoices()
     if (!source || !sourceGain) return
     const now = ctx.currentTime
     sourceGain.gain.cancelScheduledValues(now)
@@ -170,19 +265,66 @@ export class Player {
     this.clicks.connect(this.clickOutput!)
   }
 
-  /** `clicksOnly` when the beats change: the jumps ahead are already hidden. */
-  private schedule(clicksOnly = false) {
-    if (!this.run || !this.sourceGain) return
+  private newVoices() {
+    this.dropVoices()
+    this.voiceBus = audioContext().createGain()
+    this.voiceBus.connect(this.voiceOutput!)
+  }
+
+  private dropVoices() {
+    const bus = this.voiceBus
+    this.voiceBus = null
+    if (!bus) return
+    bus.gain.setTargetAtTime(0, audioContext().currentTime, FADE_S / 2)
+    setTimeout(() => bus.disconnect(), 100)
+  }
+
+  private schedule() {
+    if (!this.run) return
     const until = audioContext().currentTime + AHEAD_S
     if (until <= this.scheduledUntil) return
-    for (const stretch of stretchesBetween(this.run, this.scheduledUntil, until)) {
-      if (stretch.jumped && !clicksOnly) this.hideJump(stretch.at)
-      for (const beat of this.beats) {
-        if (beat.time < stretch.from - 1e-6 || beat.time >= stretch.to - 1e-6) continue
-        this.click(stretch.at + beat.time - stretch.from, beat.first)
-      }
-    }
+    // Not a parameter: after a long count-in the start is only planned later.
+    const begins = this.scheduledUntil <= this.run.startedAt
+    this.plan(this.scheduledUntil, until, { jumps: true, clicks: true, voices: true, begins })
     this.scheduledUntil = until
+  }
+
+  /** Schedules between two audio-clock times; `begins` when no voice is sounding yet. */
+  private plan(from: number, until: number, what: { jumps?: boolean; clicks?: boolean; voices?: boolean; begins?: boolean }) {
+    if (!this.run || !this.sourceGain) return
+    stretchesBetween(this.run, from, until).forEach((stretch, i) => {
+      if (what.jumps && stretch.jumped) this.hideJump(stretch.at)
+      const isIn = (time: number) => time >= stretch.from - 1e-6 && time < stretch.to - 1e-6
+      if (what.clicks) {
+        for (const beat of this.beats) {
+          if (isIn(beat.time)) this.click(stretch.at + beat.time - stretch.from, beat.first, this.clicks!)
+        }
+      }
+      if (!what.voices) return
+      const fresh = stretch.jumped || (what.begins && i === 0)
+      const last = this.run!.loop?.end ?? Infinity
+      for (const voice of this.voices) {
+        if (isIn(voice.start)) this.sing(voice, voice.start, Math.min(voice.end, last), stretch.at + voice.start - stretch.from)
+        else if (fresh && voice.start < stretch.from && voice.end > stretch.from) {
+          this.sing(voice, stretch.from, Math.min(voice.end, last), stretch.at)
+        }
+      }
+    })
+  }
+
+  private sing(voice: Voice, from: number, to: number, at: number) {
+    const length = to - from
+    if (length < 2 * FADE_S) return
+    const ctx = audioContext()
+    const source = ctx.createBufferSource()
+    source.buffer = voice.buffer
+    const gain = ctx.createGain()
+    gain.gain.setValueAtTime(0, at)
+    gain.gain.linearRampToValueAtTime(1, at + FADE_S)
+    gain.gain.setValueAtTime(1, at + length - FADE_S)
+    gain.gain.linearRampToValueAtTime(0, at + length)
+    source.connect(gain).connect(this.voiceBus!)
+    source.start(at, Math.max(0, from - voice.offset), length)
   }
 
   private hideJump(at: number) {
@@ -193,14 +335,14 @@ export class Player {
     gain.linearRampToValueAtTime(1, at + FADE_S)
   }
 
-  private click(at: number, first: boolean) {
+  private click(at: number, first: boolean, output: AudioNode) {
     const ctx = audioContext()
     const tone = ctx.createOscillator()
     const gain = ctx.createGain()
     tone.frequency.value = first ? 1760 : 1100
     gain.gain.setValueAtTime(first ? 1 : 0.6, at)
     gain.gain.exponentialRampToValueAtTime(0.001, at + 0.05)
-    tone.connect(gain).connect(this.clicks!)
+    tone.connect(gain).connect(output)
     tone.start(at)
     tone.stop(at + 0.06)
   }

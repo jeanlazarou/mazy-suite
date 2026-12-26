@@ -1,11 +1,12 @@
 import { create } from 'zustand'
-import type { Song, View } from './model/types.ts'
+import type { Loop, Song, Take, View } from './model/types.ts'
 import type { Corrections } from './text/syllables.ts'
 
 const UNDO_STEPS = 200
 /** Edits to the same thing closer together than this are one undo step. */
 const SAME_EDIT_MS = 1500
 const CORRECTIONS_KEY = 'lyric_desk.syllables'
+const REVERB_KEY = 'lyric_desk.reverb'
 
 export interface State {
   /** The songs in this browser, newest work first; null until read. */
@@ -18,6 +19,18 @@ export interface State {
   playing: boolean
   clickOn: boolean
   volume: number
+  /** Kept takes are heard with the song. */
+  voiceOn: boolean
+  voiceVolume: number
+  /** 0 to 1, on the takes as heard here; never on what is stored or saved. */
+  reverb: number
+  /** Off to hear the voice alone. */
+  musicOn: boolean
+  /** The one take being listened to, and the stretch it goes round. */
+  audition: { takeId: string; loop: Loop } | null
+  /** `lead` until the music reaches the part to record. */
+  recording: { phase: 'lead' | 'on'; takes: number } | null
+  micPanel: boolean
   /** A scrap being typed, with the moment it belongs to. */
   capture: { at: number } | null
   saved: 'saved' | 'saving' | 'failed'
@@ -35,6 +48,15 @@ function readCorrections(): Corrections {
   }
 }
 
+function readReverb(): number {
+  try {
+    const amount = Number(localStorage.getItem(REVERB_KEY) ?? 0.3)
+    return amount >= 0 && amount <= 1 ? amount : 0.3
+  } catch {
+    return 0.3
+  }
+}
+
 export const useStore = create<State>()(() => ({
   songs: null,
   song: null,
@@ -44,6 +66,13 @@ export const useStore = create<State>()(() => ({
   playing: false,
   clickOn: false,
   volume: 1,
+  voiceOn: true,
+  voiceVolume: 1,
+  reverb: readReverb(),
+  musicOn: true,
+  audition: null,
+  recording: null,
+  micPanel: false,
   capture: null,
   saved: 'saved',
   message: null,
@@ -84,6 +113,16 @@ export function amend(change: (song: Song) => Song) {
   if (song) useStore.setState({ song: change(song) })
 }
 
+/**
+ * Changes the takes, outside the undo history: undoing a word must not take a
+ * recording away. Deleted takes have their own way back.
+ */
+export const changeTakes = (change: (takes: Take[]) => Take[]) =>
+  amend((song) => {
+    const takes = change(song.takes)
+    return takes === song.takes ? song : { ...song, takes, updatedAt: Date.now() }
+  })
+
 export const setView = (view: Partial<View>) => amend((song) => ({ ...song, view: { ...song.view, ...view } }))
 
 function travel(from: 'past' | 'future', to: 'past' | 'future') {
@@ -98,6 +137,7 @@ function travel(from: 'past' | 'future', to: 'past' | 'future') {
       ...target,
       view: known ? view : { ...view, sectionId: target.sections[0].id, loop: null },
       filedAt,
+      takes: state.song.takes,
       updatedAt: Date.now(),
     },
     [from]: state[from].slice(0, -1),
@@ -115,6 +155,15 @@ export function correctSyllables(corrections: Corrections) {
     localStorage.setItem(CORRECTIONS_KEY, JSON.stringify(all))
   } catch {
     // no storage: they last until the page closes
+  }
+}
+
+export function rememberReverb(reverb: number) {
+  useStore.setState({ reverb })
+  try {
+    localStorage.setItem(REVERB_KEY, String(reverb))
+  } catch {
+    // no storage: it lasts until the page closes
   }
 }
 

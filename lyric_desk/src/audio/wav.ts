@@ -1,0 +1,49 @@
+/** Mono 16-bit WAV: how takes are stored, and saved for a DAW. */
+export function encodeWav(samples: Float32Array, rate: number): Blob {
+  const view = new DataView(new ArrayBuffer(44 + samples.length * 2))
+  const text = (at: number, value: string) => [...value].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)))
+  text(0, 'RIFF')
+  view.setUint32(4, 36 + samples.length * 2, true)
+  text(8, 'WAVEfmt ')
+  view.setUint32(16, 16, true)
+  view.setUint16(20, 1, true)
+  view.setUint16(22, 1, true)
+  view.setUint32(24, rate, true)
+  view.setUint32(28, rate * 2, true)
+  view.setUint16(32, 2, true)
+  view.setUint16(34, 16, true)
+  text(36, 'data')
+  view.setUint32(40, samples.length * 2, true)
+  for (let i = 0; i < samples.length; i++) {
+    view.setInt16(44 + i * 2, Math.round(Math.max(-1, Math.min(1, samples[i])) * 0x7fff), true)
+  }
+  return new Blob([view.buffer as ArrayBuffer], { type: 'audio/wav' })
+}
+
+/** Reads back what encodeWav wrote, sample for sample: no browser decoder, which would resample. */
+export function decodeWav(bytes: ArrayBuffer): { samples: Float32Array<ArrayBuffer>; rate: number } {
+  const view = new DataView(bytes)
+  if (bytes.byteLength < 44 || view.getUint32(36) !== 0x64617461 || view.getUint16(22, true) !== 1) {
+    throw new Error('not a take')
+  }
+  const samples = new Float32Array(Math.min(view.getUint32(40, true), bytes.byteLength - 44) >> 1)
+  for (let i = 0; i < samples.length; i++) samples[i] = view.getInt16(44 + i * 2, true) / 0x7fff
+  return { samples, rate: view.getUint32(24, true) }
+}
+
+/**
+ * A stretch of a take on a silent track starting at the song's zero, so that
+ * it falls into place beside the instrumental. `start` is where the take's
+ * first sample belongs.
+ */
+export function placeInSong(samples: Float32Array, rate: number, start: number, stretch: { start: number; end: number }) {
+  const from = Math.max(0, Math.round(stretch.start * rate))
+  const track = new Float32Array(Math.max(from, Math.round(stretch.end * rate)))
+  const shift = Math.round(start * rate)
+  const fade = Math.round(0.006 * rate)
+  for (let i = from; i < track.length; i++) {
+    const edge = Math.min(1, (i - from) / fade, (track.length - 1 - i) / fade)
+    track[i] = (samples[i - shift] ?? 0) * edge
+  }
+  return track
+}

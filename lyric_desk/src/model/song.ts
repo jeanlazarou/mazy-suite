@@ -1,5 +1,6 @@
 /** What can be done to a song. Every function returns a new song and changes nothing. */
 import { barTimes, completeBeats, snapTo } from './grid.ts'
+import { isSung } from './takes.ts'
 import type { Grid, Line, Loop, Scrap, Section, Song } from './types.ts'
 
 /** Not crypto.randomUUID, which browsers only offer on https pages. */
@@ -23,7 +24,7 @@ export const newLine = (text = '', at: number | null = null): Line => ({ id: new
 export function newSong(fileName: string, duration: number, now = Date.now()): Song {
   const section = newSection(0)
   return {
-    format: 1,
+    format: 2,
     id: newId(),
     title: fileName.replace(/\.[^.]+$/, ''),
     authors: '',
@@ -32,11 +33,17 @@ export function newSong(fileName: string, duration: number, now = Date.now()): S
     grid: null,
     sections: [section],
     scraps: [],
+    takes: [],
     view: { sectionId: section.id, loop: null, looping: true, position: 0 },
     createdAt: now,
     updatedAt: now,
     filedAt: null,
   }
+}
+
+/** A song as any version stored it, in today's shape. */
+export function upgrade(song: Omit<Song, 'format' | 'takes'> & { format: number; takes?: Song['takes'] }): Song {
+  return { ...song, format: 2, takes: song.takes ?? [] }
 }
 
 /* -------------------------------------------------------------- reading */
@@ -60,10 +67,11 @@ export function sectionLoop(song: Song, id: string): Loop | null {
 export const sectionTitle = (song: Song, index: number) =>
   song.sections[index].name.trim() || song.sections[index].letter || `Part ${index + 1}`
 
-export type Progress = 'empty' | 'scraps' | 'words'
+export type Progress = 'empty' | 'scraps' | 'words' | 'sung'
 
 export function progressOf(song: Song, index: number): Progress {
   const section = song.sections[index]
+  if (isSung(song, index)) return 'sung'
   if (section.lines.some((line) => line.text.trim())) return 'words'
   const end = index + 1 < song.sections.length ? sectionEnd(song, index) : Infinity
   return song.scraps.some((s) => s.at !== null && s.at >= section.start && s.at < end) ? 'scraps' : 'empty'

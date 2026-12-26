@@ -1,6 +1,6 @@
 # Lyric Desk
 
-Status: M1 is built (v0.1.0). M2 and M3 are not started.
+Status: M1 (v0.1.0) and M2 (v0.2.0) are built. M3 is not started.
 
 ## What it is
 
@@ -57,10 +57,10 @@ in the song, and the words as they were when it was sung.
    stops.
 6. **Build lines.** Turn a scrap into a line and write around it. Loose scraps
    wait at the side, to be dragged in.
-7. **Sing it.** Press R to record over the loop. Each pass becomes a take, so you
-   can sing it five times and choose afterwards.
+7. **Sing it.** Press R to record over the loop, after one bar of lead-in. Each
+   pass becomes a take, so you can sing it five times and choose afterwards.
 8. **Listen back,** with or without the instrumental. Delete a take, keep it, or
-   keep only the stretch that works.
+   keep only the stretch that works. Kept takes play with the song, joined.
 9. **Rework.** Loop just the weak stretch and record that again. Older takes stay
    beside it to compare.
 10. **Leave, and come back days later.** The song reopens where you stopped, and
@@ -97,6 +97,19 @@ in the song, and the words as they were when it was sung.
 
 - Takes are sketches for judging an idea. The real vocal is still recorded in
   the DAW.
+- **Lead-in:** the bar of the song before the part, or a bar of clicks at the very
+  start of the song. If the music is already playing, recording starts at once.
+- **What becomes a take:** each pass of the loop. A last pass under a second is
+  dropped. Changing the loop, the part or the position stops the recording and
+  keeps what was sung. A take is stored with up to 1.5 s before and after, so a
+  word running past the loop's end can still be kept.
+- **Kept takes play joined,** as one voice. Where two overlap, the one kept last
+  is heard. They are silent while recording.
+- **Reverb on listening:** one slider, remembered. It is never part of the stored
+  take or the exported WAV, so the DAW gets the voice as it was sung.
+- **A take belongs to a moment of the song,** so correcting the map never moves it.
+- **Deleting is not final:** deleted takes wait in a list, to be brought back or
+  emptied for good. Undo is for words and leaves takes alone.
 - **Headphones** are needed, or the microphone picks up the instrumental. The
   app says so before the first recording.
 - **Choosing the input:** the app lists the microphones and interfaces the
@@ -111,15 +124,19 @@ in the song, and the words as they were when it was sung.
 - The browser's echo cancelling, noise reduction and automatic level are
   switched off, because they damage singing.
 - **Timing:** a recording arrives slightly late. One calibration per input and
-  output pair measures the delay, and each take is shifted by it. A take can also
-  be nudged by hand.
+  output pair measures the delay, and each take is shifted by it. With an earcup
+  against the microphone, the app plays 8 short sounds and finds them in the
+  recording; if they are missing or disagree, it says so and stores nothing.
+  Until then the browser's own estimate is used, and the take says so. A take can
+  also be nudged by hand. Not known yet: whether the delay stays the same from
+  one day to the next on Windows. If not, it has to be measured each time.
 - **The setup to test with:** a Shure SM58 into a Cakewalk by Roland UA-101 (USB,
-  8 inputs and outputs plus a master), headphones on the interface, on a Windows
-  laptop. Browsers use the ordinary Windows driver, not ASIO, and a DAW that is
-  open may keep the interface to itself.
+  10 inputs, two of them XLR on the front, 8 outputs and a master), headphones on
+  the interface, on a Windows laptop. Browsers use the ordinary Windows driver,
+  not ASIO, and a DAW that is open may keep the interface to itself.
 - Browsers only allow the microphone on `https` pages and on `localhost`.
-- Recorded in mono without compression, about 6 MB per minute. Passes neither
-  kept nor starred can be cleared in one go.
+- Recorded in mono without compression, about 6 MB per minute. Takes that
+  are not kept can be deleted in one go.
 
 ## Counting syllables
 
@@ -136,7 +153,7 @@ in the song, and the words as they were when it was sung.
   it.
 - **Autosave** in the browser, takes included. Several songs can be in progress,
   and the start screen lists them. Clearing the browser's site data deletes them
-  all, so the app reminds you when a song has takes that no song file contains.
+  all. Not built yet: a reminder when a song has takes that no song file contains.
 - **Export, `lyrics.md` entry:** each block once, under a
   `## <title> (<date>) by <authors>` heading, copied to the clipboard. Lyric
   Desk never writes to `lyrics.md`.
@@ -177,7 +194,7 @@ Each one can be used on a real song.
 - Writing or suggesting lyrics
 - Suggesting a melody or detecting pitch
 - A rhyme dictionary
-- Effects, tuning or mixing on the takes
+- Effects on the takes other than that reverb, tuning, or mixing
 - Changing, cutting or mixing the instrumental
 
 ## Done when

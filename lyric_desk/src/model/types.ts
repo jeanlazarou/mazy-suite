@@ -50,8 +50,35 @@ export interface View {
   position: number
 }
 
+/**
+ * A recording of the voice over a stretch of the song. All its times are song
+ * times, so correcting the map never moves it.
+ */
+export interface Take {
+  id: string
+  /** Counted from 1 within the song, and never given twice. */
+  number: number
+  /** Where its first sample belongs, and its length: a little more than `range` on both sides. */
+  start: number
+  duration: number
+  /** What was recorded over. */
+  range: Loop
+  /** The stretch worth keeping, and when that was decided; null until it is. */
+  keep: Loop | null
+  keptAt: number
+  /** Moved by hand against the song, in seconds; positive is later. */
+  nudge: number
+  /** Whether the recording delay had been measured, or was only estimated. */
+  measured: boolean
+  /** The lines as they were when it was sung. */
+  words: string[]
+  createdAt: number
+  /** Out of the way, but there until the deleted takes are emptied. */
+  deleted: boolean
+}
+
 export interface Song {
-  format: 1
+  format: 2
   id: string
   title: string
   authors: string
@@ -61,6 +88,7 @@ export interface Song {
   grid: Grid | null
   sections: Section[]
   scraps: Scrap[]
+  takes: Take[]
   view: View
   createdAt: number
   /** Last change to the content. */

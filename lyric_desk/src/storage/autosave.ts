@@ -1,4 +1,5 @@
 /** Stores the open song a moment after every change. */
+import { heldSounds } from '../audio/sounds.ts'
 import { newId } from '../model/song.ts'
 import type { Song } from '../model/types.ts'
 import { amend, say, useStore } from '../store.ts'
@@ -21,7 +22,7 @@ async function write() {
   const { song } = useStore.getState()
   if (!song || song === written) return
   try {
-    rev = await writeSong(song, rev)
+    rev = await writeSong(song, rev, heldSounds())
     written = song
     if (useStore.getState().song === song) useStore.setState({ saved: 'saved' })
   } catch (error) {
@@ -37,7 +38,7 @@ async function write() {
 async function keepBoth(song: Song) {
   const stored = await readSong(song.id)
   const copy = { ...song, id: newId(), title: stored ? `${song.title} (other tab)` : song.title }
-  await createSong(copy, stored?.audio ?? null)
+  await createSong(copy, stored?.audio ?? null, heldSounds())
   follow(copy, 1)
   amend((now) => ({ ...now, id: copy.id, title: now.title === song.title ? copy.title : now.title }))
   if (stored) say('This song was also changed in another tab. Both versions are kept: this one is now a song of its own.')

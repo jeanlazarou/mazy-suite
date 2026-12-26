@@ -1,7 +1,9 @@
 /**
  * The songs in progress, in the browser's IndexedDB. A song's audio is written
- * once, in a store of its own, so saving the words stays quick.
+ * once, in a store of its own, so saving the words stays quick; so is the
+ * sound of each take.
  */
+import { upgrade } from '../model/song.ts'
 import type { Song } from '../model/types.ts'
 
 /** A stored song. `rev` goes up on every write, to notice another tab writing too. */
@@ -12,16 +14,32 @@ interface Stored {
 
 export class ConflictError extends Error {}
 
+/** An older tab holds the storage in its old shape; set by the page to say so. */
+export const waiting = { onBlocked: () => {} }
+
+const takesOfSong = (id: string) => IDBKeyRange.bound([id], [id, []])
+
 let opening: Promise<IDBDatabase> | null = null
 
 function open(): Promise<IDBDatabase> {
   opening ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open('lyric_desk', 1)
+    const request = indexedDB.open('lyric_desk', 2)
     request.onupgradeneeded = () => {
-      request.result.createObjectStore('songs')
-      request.result.createObjectStore('audio')
+      const db = request.result
+      // Version 1 had no takes. Whatever is already there stays as it is.
+      for (const name of ['songs', 'audio', 'takes']) {
+        if (!db.objectStoreNames.contains(name)) db.createObjectStore(name)
+      }
     }
-    request.onsuccess = () => resolve(request.result)
+    request.onblocked = () => waiting.onBlocked()
+    request.onsuccess = () => {
+      // Never in the way of a newer version opening in another tab.
+      request.result.onversionchange = () => {
+        request.result.close()
+        opening = null
+      }
+      resolve(request.result)
+    }
     request.onerror = () => reject(request.error)
   }).catch((error) => {
     opening = null
@@ -31,9 +49,12 @@ function open(): Promise<IDBDatabase> {
 }
 
 /** One transaction; what `work` returns is given back once it is safely stored. */
-async function transact<T>(mode: IDBTransactionMode, work: (songs: IDBObjectStore, audio: IDBObjectStore) => Promise<T> | T): Promise<T> {
+async function transact<T>(
+  mode: IDBTransactionMode,
+  work: (songs: IDBObjectStore, audio: IDBObjectStore, takes: IDBObjectStore) => Promise<T> | T
+): Promise<T> {
   const db = await open()
-  const tx = db.transaction(['songs', 'audio'], mode)
+  const tx = db.transaction(['songs', 'audio', 'takes'], mode)
   const stored = new Promise<void>((resolve, reject) => {
     tx.oncomplete = () => resolve()
     tx.onerror = () => reject(tx.error)
@@ -42,7 +63,7 @@ async function transact<T>(mode: IDBTransactionMode, work: (songs: IDBObjectStor
   stored.catch(() => {})
   let result: T
   try {
-    result = await work(tx.objectStore('songs'), tx.objectStore('audio'))
+    result = await work(tx.objectStore('songs'), tx.objectStore('audio'), tx.objectStore('takes'))
   } catch (error) {
     try {
       tx.abort()
@@ -62,26 +83,42 @@ const answer = <T>(request: IDBRequest<T>) =>
   })
 
 export const listSongs = () =>
-  transact('readonly', async (songs) => ((await answer(songs.getAll())) as Stored[]).map((s) => s.song))
+  transact('readonly', async (songs) => ((await answer(songs.getAll())) as Stored[]).map((s) => upgrade(s.song)))
 
 export const readSong = (id: string) =>
-  transact('readonly', async (songs, audio) => {
+  transact('readonly', async (songs, audio, takes) => {
     const stored = (await answer(songs.get(id))) as Stored | undefined
     const blob = (await answer(audio.get(id))) as Blob | undefined
-    return stored ? { ...stored, audio: blob ?? null } : null
+    const keys = (await answer(takes.getAllKeys(takesOfSong(id)))) as [string, string][]
+    const blobs = (await answer(takes.getAll(takesOfSong(id)))) as Blob[]
+    if (!stored) return null
+    const sounds = new Map(keys.map(([, takeId], i) => [takeId, blobs[i]]))
+    return { rev: stored.rev, song: upgrade(stored.song), audio: blob ?? null, sounds }
   })
 
-export const createSong = (song: Song, blob: Blob | null) =>
-  transact('readwrite', (songs, audio) => {
+type Sounds = ReadonlyMap<string, Blob>
+
+export const createSong = (song: Song, blob: Blob | null, sounds: Sounds = new Map()) =>
+  transact('readwrite', (songs, audio, takes) => {
     songs.add({ rev: 1, song } satisfies Stored, song.id)
     if (blob) audio.put(blob, song.id)
+    for (const { id } of song.takes) if (sounds.has(id)) takes.put(sounds.get(id)!, [song.id, id])
   })
 
-/** Writes a song read at `rev`, and gives its new one. */
-export const writeSong = (song: Song, rev: number) =>
-  transact('readwrite', async (songs) => {
+/**
+ * Writes a song read at `rev`, and gives its new one. The sound of new takes
+ * goes in with it, and that of takes gone from the song goes out, all or
+ * nothing: a take is never left without its sound.
+ */
+export const writeSong = (song: Song, rev: number, sounds: Sounds = new Map()) =>
+  transact('readwrite', async (songs, _, takes) => {
     const stored = (await answer(songs.get(song.id))) as Stored | undefined
     if (stored?.rev !== rev) throw new ConflictError('Changed elsewhere')
+    const there = new Set(((await answer(takes.getAllKeys(takesOfSong(song.id)))) as [string, string][]).map(([, id]) => id))
+    for (const { id } of song.takes) {
+      if (!there.delete(id) && sounds.has(id)) takes.put(sounds.get(id)!, [song.id, id])
+    }
+    for (const id of there) takes.delete([song.id, id])
     songs.put({ rev: rev + 1, song } satisfies Stored, song.id)
     return rev + 1
   })
@@ -92,7 +129,8 @@ export const writeAudio = (id: string, blob: Blob) =>
   })
 
 export const deleteSong = (id: string) =>
-  transact('readwrite', (songs, audio) => {
+  transact('readwrite', (songs, audio, takes) => {
     songs.delete(id)
     audio.delete(id)
+    takes.delete(takesOfSong(id))
   })
