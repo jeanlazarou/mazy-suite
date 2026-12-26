@@ -19,7 +19,9 @@ export async function packSong(all: Song, corrections: Corrections, sounds: Read
   const used: Corrections = {}
   for (const section of song.sections) {
     for (const line of section.lines) {
-      for (const { key } of countWords(line.text)) if (Object.hasOwn(corrections, key)) used[key] = corrections[key]
+      for (const { key } of [line.text, ...line.others].flatMap((text) => countWords(text))) {
+        if (Object.hasOwn(corrections, key)) used[key] = corrections[key]
+      }
     }
   }
   const zip = new JSZip()
@@ -44,7 +46,7 @@ export async function unpackSong(file: Blob): Promise<{ song: Song; corrections:
   if (app !== 'lyric_desk' || !Array.isArray(song?.sections) || !song.sections.length || !Array.isArray(song.scraps)) {
     throw new Error('not a Lyric Desk song')
   }
-  if (song.format > 2) throw new Error('made by a newer version of Lyric Desk')
+  if (song.format > 3) throw new Error('made by a newer version of Lyric Desk')
   const upgraded = upgrade(song)
   const sounds = new Map<string, Blob>()
   for (const { id } of upgraded.takes) {

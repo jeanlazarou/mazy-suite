@@ -89,3 +89,7 @@ export const wordsChanged = (song: Song, take: Take) =>
   JSON.stringify(wordsUnder(song, take.range)) !== JSON.stringify(take.words)
 
 export const nextNumber = (takes: Take[]) => takes.reduce((most, take) => Math.max(most, take.number), 0) + 1
+
+/** Takes that only this browser has: made since the song was last saved as a file. */
+export const unfiledTakes = (song: Song) =>
+  song.takes.filter((take) => !take.deleted && take.createdAt > (song.filedAt ?? 0)).length

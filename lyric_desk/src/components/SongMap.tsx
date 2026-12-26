@@ -1,7 +1,7 @@
 import { useRef, type PointerEvent } from 'react'
 import { dragSectionStart, dropSectionStart, goTo, selectSection, soundingLoop } from '../actions.ts'
 import { drawWaveform } from '../audio/waveform.ts'
-import { progressOf, sectionEnd, sectionIndexAt, sectionTitle } from '../model/song.ts'
+import { progressOf, sectionEnd, sectionIndexAt, sectionTitle, sharing } from '../model/song.ts'
 import { useStore } from '../store.ts'
 import { clock, hueOf } from './format.ts'
 import { startDrag, useCanvas, usePlayhead } from './hooks.ts'
@@ -45,6 +45,7 @@ export function SongMap() {
         {song.sections.map((section, i) => {
           const progress = progressOf(song, i)
           const end = sectionEnd(song, i)
+          const places = sharing(song, section.id).length
           return (
             <div key={section.id} className="map-slot" style={{ left: percent(section.start), width: percent(end - section.start) }}>
               <button
@@ -52,10 +53,11 @@ export function SongMap() {
                 style={{ '--hue': hueOf(section.letter) } as React.CSSProperties}
                 aria-pressed={section.id === song.view.sectionId}
                 onClick={() => selectSection(section.id)}
-                title={`${sectionTitle(song, i)}, ${clock(section.start)} to ${clock(end)}: ${PROGRESS[progress]}`}
+                title={`${sectionTitle(song, i)}, ${clock(section.start)} to ${clock(end)}: ${PROGRESS[progress]}${places ? `, words sung ${places} times` : ''}`}
               >
                 {section.letter && <b>{section.letter}</b>}
                 <span>{section.name}</span>
+                {places > 0 && <small>×{places}</small>}
               </button>
               {i > 0 && (
                 <span

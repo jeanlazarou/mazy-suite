@@ -1,6 +1,6 @@
 # Lyric Desk
 
-Status: M1 (v0.1.0) and M2 (v0.2.0) are built. M3 is not started.
+Status: M1 (v0.1.0), M2 (v0.2.0) and M3 (v0.3.0) are built.
 
 ## What it is
 
@@ -36,10 +36,11 @@ either pinned to the moment it came to mind, or loose.
 **Line.** One sung line. It may be given a start in the song, and lasts until the
 next one.
 
-**Block.** A group of lines, such as a verse or the chorus. A block is written
-once and placed on as many sections as needed. Changing the chorus changes it
-everywhere. This matches `lyrics.md`, which keeps words without the repeats,
-while the SRT needs every repeat.
+**Shared words.** Sections can sing the same words, such as a chorus. Changing
+them in one place changes them everywhere. This matches `lyrics.md`, which keeps
+words without the repeats, while the SRT needs every repeat. Each place keeps its
+own timing: in the songs already timed by hand, repeats differ by half a second. A
+line may also have other words in one place only, or not be sung there.
 
 **Take.** A recording of your voice over a part. It remembers where it belongs
 in the song, and the words as they were when it was sung.
@@ -153,12 +154,17 @@ in the song, and the words as they were when it was sung.
   it.
 - **Autosave** in the browser, takes included. Several songs can be in progress,
   and the start screen lists them. Clearing the browser's site data deletes them
-  all. Not built yet: a reminder when a song has takes that no song file contains.
-- **Export, `lyrics.md` entry:** each block once, under a
-  `## <title> (<date>) by <authors>` heading, copied to the clipboard. Lyric
-  Desk never writes to `lyrics.md`.
+  all, so the app says how many takes are in no song file yet.
+- **Export, `lyrics.md` entry:** shared words once, under a
+  `## <title> (<date>) by <authors>` heading with the link and the original title,
+  copied to the clipboard. The date starts as the day the song was opened. A later
+  section adds only the lines it sings differently. The entry is read back with
+  lyrics_book's own parser, and what it would misread is shown. Lyric Desk never
+  writes to `lyrics.md`.
 - **Export, draft SRT:** every placed line in song order, repeats included, in
-  the strict form player_editor expects, to be finished there.
+  the strict form player_editor expects, to be finished there. A line lasts 1 s
+  plus 0.21 s per syllable, as in the lyrics already timed by hand, and stops
+  before the next one. Lines without a time are left out and listed.
 - **Export, a take:** a WAV that starts at the song's zero, so it lines up with
   the instrumental in a DAW.
 
@@ -183,7 +189,7 @@ Each one can be used on a real song.
   and song file.
 - **M2, record ideas:** takes over a loop, calibration, listening back, keeping a
   stretch, comparing takes, WAV export.
-- **M3, hand over:** blocks placed several times, alternatives, both text
+- **M3, hand over:** words shared by several sections, alternatives, both text
   exports.
 - **Later, if missed:** tapping a rhythm on the keyboard to get syllable slots
   before the words exist; bars from the optional massembler_server, which does

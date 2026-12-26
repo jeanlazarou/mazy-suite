@@ -14,6 +14,7 @@ import {
   undoEdit,
 } from './actions.ts'
 import { Desk } from './components/Desk.tsx'
+import { ExportPanel } from './components/ExportPanel.tsx'
 import { Help } from './components/Help.tsx'
 import { MicPanel } from './components/MicPanel.tsx'
 import { SongList } from './components/SongList.tsx'
@@ -41,6 +42,7 @@ export function App() {
   const open = useStore((s) => s.song !== null)
   const message = useStore((s) => s.message)
   const micPanel = useStore((s) => s.micPanel)
+  const exporting = useStore((s) => s.exporting)
   const [dropping, setDropping] = useState(false)
   const [help, setHelp] = useState(false)
 
@@ -49,8 +51,9 @@ export function App() {
       const command = event.ctrlKey || event.metaKey
       const key = event.key.length === 1 ? event.key.toLowerCase() : event.key
       if (key === 'Escape') setHelp(false)
-      // The microphone panel has its own keys.
-      if (!useStore.getState().song || useStore.getState().micPanel) return
+      // These panels have their own keys.
+      const { song, micPanel, exporting } = useStore.getState()
+      if (!song || micPanel || exporting) return
       if (command && key === 's') {
         event.preventDefault()
         void saveFile()
@@ -115,6 +118,7 @@ export function App() {
     >
       {open ? <Desk onHelp={() => setHelp(true)} /> : <SongList />}
       {micPanel && <MicPanel />}
+      {exporting && <ExportPanel />}
       {help && <Help onClose={() => setHelp(false)} />}
       {dropping && <div className="drop-veil">Drop it here</div>}
       {message && (

@@ -7,8 +7,9 @@ export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   plugins: [react()],
   server: {
-    // The song analysis is massembler's own file, read where it lives. Only
-    // that folder: the suite root also holds personal lyrics and music.
-    fs: { allow: ['.', '../massembler/src/utils'] },
+    // The song analysis is massembler's own file and the lyrics.md parser is
+    // lyrics_book's, read where they live. Only those folders: the suite root
+    // also holds personal lyrics and music.
+    fs: { allow: ['.', '../massembler/src/utils', '../lyrics_book/src/parser'] },
   },
 })

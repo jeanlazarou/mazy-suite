@@ -18,6 +18,7 @@ rewrites `src/text/exceptions.txt`; run it after any change to `src/text/rule.ts
   `sounds.ts` (the open song's takes in memory), `wav.ts`,
   `reverb.ts`. The clock, passes, delay, WAV and reverb files are pure maths,
   tested without a browser.
+- `src/export/`: the `lyrics.md` entry and the draft SRT, pure.
 - `src/storage/`: IndexedDB, autosave, `.desk` files.
 - `src/record.ts`: ties the player, the microphone and the store together.
 - `src/store.ts`: state and undo. `src/actions.ts`: everything keys and buttons do.
@@ -34,6 +35,12 @@ rewrites `src/text/exceptions.txt`; run it after any change to `src/text/rule.ts
   `AudioContext`; a second context would drift. What is heard at clock time t is
   captured at t + the delay.
 - Reverb is for listening only: stored takes and exported WAVs stay dry.
+- **Sections with the same `shared` have the same line ids in the same order.**
+  Words are changed through `changeLines()`, which keeps them in step; times
+  (`at`) and lines with `own` belong to one section. Cutting or joining sections
+  separates them first. `shared.test.ts` checks the rule after every operation.
+- Taking words away (from a line, a version, a section) turns them into scraps
+  unless the user deleted them.
 - Takes hold times in the song, not from their section. They are outside undo:
   change them with `changeTakes()`. Only *Empty* erases a sound.
 - `writeSong` stores the song and its takes' sounds in one transaction. Hold a
@@ -51,6 +58,7 @@ rewrites `src/text/exceptions.txt`; run it after any change to `src/text/rule.ts
   in the store: use `usePlayhead` / `useAtPlayhead`.
 - No `crypto.randomUUID`: the app may be served over plain http. Use `newId()`.
 - The instrumental is never edited, and the app never suggests lyrics.
-- `src/audio` imports `../massembler/src/utils/audioAnalysis.ts` on purpose. The
-  dev server may read that folder only: the suite root holds personal files.
+- `src/audio` imports `../massembler/src/utils/audioAnalysis.ts` on purpose, and
+  `src/export` the parser in `../lyrics_book/src/parser`. The dev server may read
+  those folders only: the suite root holds personal files.
 - Never put real lyrics in tests, docs or commit messages.

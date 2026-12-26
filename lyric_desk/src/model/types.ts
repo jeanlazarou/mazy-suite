@@ -15,6 +15,10 @@ export interface Line {
   text: string
   /** Where it starts, in seconds from its section's start; null until placed. */
   at: number | null
+  /** Its other versions, not chosen. */
+  others: string[]
+  /** Its words are for this place only, in a section that shares them. */
+  own: boolean
 }
 
 /** Sections follow each other without gaps: each ends where the next starts. */
@@ -26,6 +30,11 @@ export interface Section {
   /** Sections that sound alike share a letter. */
   letter: string
   name: string
+  /**
+   * Sections with the same value here share their words: their lines have the
+   * same ids in the same order. Each keeps its own times.
+   */
+  shared: string | null
   lines: Line[]
 }
 
@@ -78,10 +87,15 @@ export interface Take {
 }
 
 export interface Song {
-  format: 2
+  format: 3
   id: string
   title: string
   authors: string
+  /** The day it was started, as YYYY-MM-DD. */
+  date: string
+  /** Where the instrumental comes from: its page, and the title its composer gave it. */
+  link: string
+  original: string
   notes: string
   audio: { name: string; duration: number }
   /** Null until the song has been listened to. */

@@ -1,10 +1,10 @@
 # Lyric Desk
 
 Write lyrics over a finished instrumental: loop a part, catch the words that
-come while listening, build lines around them, and record yourself singing them.
-The music is never changed.
+come while listening, build lines around them, record yourself singing them, and
+take the words out as text or as subtitles. The music is never changed.
 
-![The desk on the demo song Against Myself: its parts as coloured tabs over the waveform, the second one looping and named Verse 1, its lines placed under the bars, the syllables of one line opened word by word, three takes below with one kept whole and a stretch of another kept, and the theme and a loose scrap at the side](docs/screenshots/main-view.png)
+![The desk on the demo song Against Myself: its parts as coloured tabs over the waveform, two of them a chorus with the same words, the first one looping with its lines placed under the bars, another version of one line shown below it, three takes with one kept whole and a stretch of another kept, and the theme and a loose scrap at the side](docs/screenshots/main-view.png)
 
 Everything stays in the browser: nothing is uploaded, recordings included.
 
@@ -22,15 +22,35 @@ Everything stays in the browser: nothing is uploaded, recordings included.
    `Shift+Enter` keeps them as a loose scrap instead.
 6. **Build lines** from the scraps (*To a line*, or drag one by its grip), or
    write them directly. `Ctrl+Enter` in a line makes it start at the moment being
-   heard.
+   heard, then goes on to the next line if that one has no time yet: one listen
+   can time a whole part.
 7. **Compare** two verses: each line shows its syllables against the other's.
 
-8. **Sing it.** Press `R`, and `R` again to stop. See below.
+8. **Write a chorus once.** Where it comes back, choose *Same words as*. See below.
+9. **Sing it.** Press `R`, and `R` again to stop. See below.
 
 `?` shows every key.
 
 The number after a line is its syllable count. Click it to see each word and
 correct one; corrections are remembered for every song.
+
+## A chorus in several places
+
+*Same words as* makes a part sing the words of another one. From then on a change
+in one place is a change in all of them, but **each place keeps its own timing**:
+it starts with the times of the first one, to be adjusted. The map shows how many
+times the words are sung (`×2`). Words the part had before become scraps.
+
+- *Only here* on a line lets it differ in this part, or stay empty where it is not
+  sung. Press it again to sing the shared words; the others stay as a version.
+- *Same words as: no other part* makes the part independent again. So does
+  cutting it, or joining it with the next one.
+
+## Other versions of a line
+
+`Alt+Enter` keeps the line and lets you write another version of it. *2 versions*
+then lists them: click one to use it, also while the loop plays. Only the version
+in use is exported.
 
 ## Recording ideas
 
@@ -66,12 +86,25 @@ takes appear under the words:
 
 A part is marked as sung on the map once one of its takes is kept.
 
+## Taking the words out
+
+*Export* has two pages:
+
+- **Lyrics entry**, to paste under an album in `lyrics.md`: the words with their
+  title, date, authors, link and original title. Repeated words are there once,
+  and a later chorus only adds the lines it sings differently. The entry is read
+  back the way [lyrics_book](../lyrics_book/) will read it, and anything it would
+  get wrong is shown below. Lyric Desk never writes to `lyrics.md` itself.
+- **Draft SRT**, to finish in the [player_editor](../player_editor/): every line at
+  its moment, each time it is sung. Where a line ends is a guess from its
+  syllables. Lines without a time are left out and listed; click one to go to it.
+
 ## Where songs are kept
 
 In this browser, with their audio and takes, stored as you work. **Clearing the
 browser's site data deletes them.** *Save file* downloads a song as a `.desk`
 file, which holds the words, the map and the takes (not the deleted ones), but
-not the instrumental. To carry on elsewhere, drop
+not the instrumental. The desk says how many takes are in no file yet. To carry on elsewhere, drop
 the `.desk` file on the page there, then the same audio file.
 
 A song open in two tabs never loses words: if both change it, both versions are
@@ -86,8 +119,8 @@ kept.
 - Browsers allow the microphone only on `https` pages and on `localhost`. A DAW
   that is open may keep the audio interface to itself.
 - Takes use about 6 MB a minute.
-- Not there yet: writing a chorus once for all its places, and exporting to
-  `lyrics.md` and SRT. See [SPECIFICATION.md](SPECIFICATION.md).
+- What it is for, and what it leaves out on purpose:
+  [SPECIFICATION.md](SPECIFICATION.md).
 
 ## Development
 
@@ -98,5 +131,7 @@ pnpm test
 pnpm build
 ```
 
-The song analysis is [massembler](../massembler/)'s `audioAnalysis.ts`, imported
-from there, so this folder doesn't build on its own.
+The song analysis is [massembler](../massembler/)'s `audioAnalysis.ts`, and the
+`lyrics.md` parser is [lyrics_book](../lyrics_book/)'s. Both are imported from
+there, so this folder doesn't build on its own. The tests also use
+[player_editor](../player_editor/)'s SRT parser.

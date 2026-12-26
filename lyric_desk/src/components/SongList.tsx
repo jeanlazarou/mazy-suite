@@ -1,16 +1,22 @@
 import { useRef, useState } from 'react'
 import { addFiles, openSong, removeSong } from '../actions.ts'
 import { progressOf } from '../model/song.ts'
+import { unfiledTakes } from '../model/takes.ts'
 import type { Song } from '../model/types.ts'
 import { useStore } from '../store.ts'
 import { ago, clock } from './format.ts'
 
-const fileState = (song: Song) =>
-  song.filedAt === null ? 'only in this browser' : song.updatedAt > song.filedAt ? 'changed since saved as a file' : 'saved as a file'
+function fileState(song: Song) {
+  const takes = unfiledTakes(song)
+  const count = takes === 1 ? '1 take' : `${takes} takes`
+  if (song.filedAt === null) return takes ? `only in this browser, with ${count}` : 'only in this browser'
+  if (takes) return `${count} since saved as a file`
+  return song.updatedAt > song.filedAt ? 'changed since saved as a file' : 'saved as a file'
+}
 
 function SongRow({ song }: { song: Song }) {
   const [asking, setAsking] = useState(false)
-  const lines = song.sections.reduce((sum, s) => sum + s.lines.filter((l) => l.text.trim()).length, 0)
+  const lines = new Set(song.sections.flatMap((s) => s.lines.filter((l) => l.text.trim()).map((l) => l.id))).size
   const words = [
     lines && `${lines} ${lines === 1 ? 'line' : 'lines'}`,
     song.scraps.length && `${song.scraps.length} ${song.scraps.length === 1 ? 'scrap' : 'scraps'}`,

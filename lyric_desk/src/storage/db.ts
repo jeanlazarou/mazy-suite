@@ -23,10 +23,11 @@ let opening: Promise<IDBDatabase> | null = null
 
 function open(): Promise<IDBDatabase> {
   opening ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open('lyric_desk', 2)
+    const request = indexedDB.open('lyric_desk', 3)
     request.onupgradeneeded = () => {
       const db = request.result
-      // Version 1 had no takes. Whatever is already there stays as it is.
+      // Version 1 had no takes. Version 3 has nothing new here: it makes older
+      // tabs close, which would change shared words in one place only.
       for (const name of ['songs', 'audio', 'takes']) {
         if (!db.objectStoreNames.contains(name)) db.createObjectStore(name)
       }

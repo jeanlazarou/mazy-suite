@@ -7,6 +7,7 @@ const UNDO_STEPS = 200
 const SAME_EDIT_MS = 1500
 const CORRECTIONS_KEY = 'lyric_desk.syllables'
 const REVERB_KEY = 'lyric_desk.reverb'
+const AUTHORS_KEY = 'lyric_desk.authors'
 
 export interface State {
   /** The songs in this browser, newest work first; null until read. */
@@ -31,6 +32,7 @@ export interface State {
   /** `lead` until the music reaches the part to record. */
   recording: { phase: 'lead' | 'on'; takes: number } | null
   micPanel: boolean
+  exporting: boolean
   /** A scrap being typed, with the moment it belongs to. */
   capture: { at: number } | null
   saved: 'saved' | 'saving' | 'failed'
@@ -73,6 +75,7 @@ export const useStore = create<State>()(() => ({
   audition: null,
   recording: null,
   micPanel: false,
+  exporting: false,
   capture: null,
   saved: 'saved',
   message: null,
@@ -164,6 +167,22 @@ export function rememberReverb(reverb: number) {
     localStorage.setItem(REVERB_KEY, String(reverb))
   } catch {
     // no storage: it lasts until the page closes
+  }
+}
+
+/** The authors last written, for the next song. */
+export function rememberedAuthors(): string {
+  try {
+    return localStorage.getItem(AUTHORS_KEY) ?? ''
+  } catch {
+    return ''
+  }
+}
+export function rememberAuthors(authors: string) {
+  try {
+    localStorage.setItem(AUTHORS_KEY, authors)
+  } catch {
+    // no storage: they have to be written again
   }
 }
 

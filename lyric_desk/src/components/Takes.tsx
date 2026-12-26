@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { bringBack, deleteTakes, emptyDeleted, setMusic, setReverb, setVoice, setVoiceVolume } from '../actions.ts'
+import { bringBack, deleteTakes, emptyDeleted, saveFile, setMusic, setReverb, setVoice, setVoiceVolume } from '../actions.ts'
 import { heldSounds } from '../audio/sounds.ts'
 import { sectionEnd, sectionTitle } from '../model/song.ts'
-import { homeOf, soundOf, takesOf } from '../model/takes.ts'
+import { homeOf, soundOf, takesOf, unfiledTakes } from '../model/takes.ts'
 import type { Loop } from '../model/types.ts'
 import { useStore } from '../store.ts'
 import { TakeRow } from './TakeRow.tsx'
@@ -64,6 +64,7 @@ export function Takes({ index }: { index: number }) {
   const musicOn = useStore((s) => s.musicOn)
   const takes = takesOf(song, index)
   const unkept = takes.filter((t) => !t.keep)
+  const unfiled = unfiledTakes(song)
   if (!song.takes.length) {
     return <p className="takes-hint hint">Press R to sing over this part. Each time round the loop becomes a take.</p>
   }
@@ -108,6 +109,14 @@ export function Takes({ index }: { index: number }) {
         </ul>
       ) : (
         <p className="hint">None over this part yet. Press R to sing one.</p>
+      )}
+      {unfiled > 0 && (
+        <p className="unfiled">
+          {unfiled === 1 ? '1 take of this song is' : `${unfiled} takes of this song are`} in this browser only.{' '}
+          <button className="plain" onClick={() => void saveFile()}>
+            Save file
+          </button>
+        </p>
       )}
       <Deleted />
     </section>

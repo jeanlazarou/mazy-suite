@@ -89,6 +89,10 @@ describe('the words sung', () => {
 })
 
 it('opens a song from before takes existed', () => {
-  const { takes: _, ...old } = song()
-  expect(upgrade({ ...old, format: 1 })).toMatchObject({ format: 2, takes: [] })
+  const { takes: _, date: _d, link: _l, original: _o, ...old } = song()
+  const sections = old.sections.map(({ shared: _s, ...s }) => ({ ...s, lines: [{ id: 'a', text: 'one', at: 1 }] }))
+  const now = upgrade({ ...old, format: 1, sections })
+  expect(now).toMatchObject({ format: 3, takes: [], link: '', original: '' })
+  expect(now.date).toMatch(/^\d{4}-\d\d-\d\d$/)
+  expect(now.sections[0]).toMatchObject({ shared: null, lines: [{ id: 'a', text: 'one', at: 1, others: [], own: false }] })
 })

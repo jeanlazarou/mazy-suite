@@ -47,7 +47,7 @@ export async function showSongs() {
     holdSounds(new Map())
   }
   opening++
-  set({ song: null, buffer: null, playing: false, capture: null, micPanel: false, analysing: null, past: [], future: [] })
+  set({ song: null, buffer: null, playing: false, capture: null, micPanel: false, exporting: false, analysing: null, past: [], future: [] })
   await refreshSongs()
 }
 
@@ -414,14 +414,30 @@ export function splitHere() {
   const cut = song && splitSection(song, player.position)
   if (!cut) return say('Too close to the edge of this part to cut it here.')
   edit(() => cut.song)
+  sayIfSeparated(song)
   setView({ sectionId: cut.id, loop: null })
   mapChanged()
 }
 
+/** Cutting or joining parts gives them words of their own, which is not seen from here. */
+function sayIfSeparated(before: Song) {
+  const shared = (song: Song) => song.sections.filter((s) => s.shared).length
+  if (shared(state().song!) < shared(before)) say('This part shared its words with another one. They are now separate.')
+}
+
 export function joinNext(id: string) {
+  const before = state().song!
   edit((song) => joinWithNext(song, id))
+  sayIfSeparated(before)
   setView({ sectionId: id, loop: null })
   mapChanged()
+}
+
+/** Closes the export and puts the caret in one of the lines it named. */
+export function goToLine(sectionId: string, lineId: string) {
+  set({ exporting: false })
+  selectSection(sectionId)
+  requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-line="${lineId}"]`)?.focus())
 }
 
 export function dragSectionStart(id: string, time: number, free: boolean) {

@@ -114,11 +114,14 @@ export function Desk({ onHelp }: { onHelp: () => void }) {
             <input type="range" min={0} max={1} step={0.01} value={volume} onChange={(e) => setVolume(Number(e.target.value))} />
           </label>
         </div>
-        <span className={`saved ${saved}`} role="status">
-          {saved === 'failed' ? 'Not stored: save a file' : saved === 'saving' ? 'Storing…' : 'Stored in this browser'}
+        <span className={`saved ${saved}`} role="status" title="Songs are stored in this browser only">
+          {saved === 'failed' ? 'Not stored: save a file' : saved === 'saving' ? 'Storing…' : 'Stored'}
         </span>
         <button onClick={() => void saveFile()} title="Ctrl+S">
           Save file
+        </button>
+        <button onClick={() => useStore.setState({ exporting: true })} disabled={recording !== null} title="For lyrics.md and the Player Editor">
+          Export
         </button>
         <button className="plain" onClick={onHelp} title="?">
           Keys

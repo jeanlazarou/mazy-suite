@@ -16,7 +16,8 @@ const LINE_KEYS: [string, string][] = [
   ['Enter', 'New line below'],
   ['↑ ↓', 'Line above or below'],
   ['Alt + ↑ ↓', 'Move the line'],
-  ['Ctrl + Enter', 'The line starts at the moment being heard'],
+  ['Ctrl + Enter', 'The line starts at the moment being heard; then on to the next, if it has no time'],
+  ['Alt + Enter', 'Keep the line and write another version'],
   ['Backspace', 'On an empty line: remove it'],
   ['Esc', 'Stop typing'],
 ]

@@ -16,18 +16,28 @@ const newSection = (start: number, letter = '', rough = start): Section => ({
   rough,
   letter,
   name: '',
+  shared: null,
   lines: [],
 })
 
-export const newLine = (text = '', at: number | null = null): Line => ({ id: newId(), text, at })
+export const newLine = (text = '', at: number | null = null): Line => ({ id: newId(), text, at, others: [], own: false })
+
+/** A day as the lyrics file writes it, in the time zone here. */
+export function dayOf(time: number): string {
+  const date = new Date(time)
+  return [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((n) => String(n).padStart(2, '0')).join('-')
+}
 
 export function newSong(fileName: string, duration: number, now = Date.now()): Song {
   const section = newSection(0)
   return {
-    format: 2,
+    format: 3,
     id: newId(),
     title: fileName.replace(/\.[^.]+$/, ''),
     authors: '',
+    date: dayOf(now),
+    link: '',
+    original: '',
     notes: '',
     audio: { name: fileName, duration },
     grid: null,
@@ -41,10 +51,25 @@ export function newSong(fileName: string, duration: number, now = Date.now()): S
   }
 }
 
+type OldLine = Pick<Line, 'id' | 'text' | 'at'> & Partial<Line>
+type OldSection = Omit<Section, 'shared' | 'lines'> & { shared?: string | null; lines: OldLine[] }
+type Added = 'takes' | 'date' | 'link' | 'original'
+type OldSong = Omit<Song, 'format' | 'sections' | Added> & { format: number; sections: OldSection[] } & Partial<Pick<Song, Added>>
+
 /** A song as any version stored it, in today's shape. */
-export function upgrade(song: Omit<Song, 'format' | 'takes'> & { format: number; takes?: Song['takes'] }): Song {
-  return { ...song, format: 2, takes: song.takes ?? [] }
-}
+export const upgrade = (song: OldSong): Song => ({
+  ...song,
+  format: 3,
+  takes: song.takes ?? [],
+  date: song.date ?? dayOf(song.createdAt),
+  link: song.link ?? '',
+  original: song.original ?? '',
+  sections: song.sections.map((s) => ({
+    ...s,
+    shared: s.shared ?? null,
+    lines: s.lines.map((l) => ({ ...l, others: l.others ?? [], own: l.own ?? false })),
+  })),
+})
 
 /* -------------------------------------------------------------- reading */
 
@@ -114,9 +139,10 @@ export function moveSectionStart(song: Song, id: string, time: number, free = fa
  * Cuts a section in two at the bar nearest to `time`. The lines from the first
  * one placed after the cut go with the second part.
  */
-export function splitSection(song: Song, time: number): { song: Song; id: string } | null {
-  const at = song.grid ? snapTo(barTimes(song.grid), time) : time
-  const index = sectionIndexAt(song, at)
+export function splitSection(whole: Song, time: number): { song: Song; id: string } | null {
+  const at = whole.grid ? snapTo(barTimes(whole.grid), time) : time
+  const index = sectionIndexAt(whole, at)
+  const song = separate(whole, whole.sections[index].id)
   const section = song.sections[index]
   if (at - section.start < MIN_SECTION || sectionEnd(song, index) - at < MIN_SECTION) return null
   const cut = section.lines.findIndex((l) => l.at !== null && section.start + l.at >= at - 0.01)
@@ -132,10 +158,11 @@ export function splitSection(song: Song, time: number): { song: Song; id: string
 }
 
 /** Joins a section with the one after it; the first one's name wins. */
-export function joinWithNext(song: Song, id: string): Song {
-  const index = indexOfSection(song, id)
+export function joinWithNext(whole: Song, id: string): Song {
+  const index = indexOfSection(whole, id)
+  if (index < 0 || !whole.sections[index + 1]) return whole
+  const song = separate(separate(whole, id), whole.sections[index + 1].id)
   const next = song.sections[index + 1]
-  if (index < 0 || !next) return song
   const section = song.sections[index]
   const joined: Section = {
     ...section,
@@ -200,19 +227,52 @@ export function applyAnalysis(song: Song, heard: Heard): Song {
 
 /* ---------------------------------------------------------------- lines */
 
-const changeLines = (song: Song, sectionId: string, change: (lines: Line[]) => Line[]) =>
-  changeSection(song, sectionId, (s) => ({ ...s, lines: change(s.lines) }))
+const lineOf = (song: Song, sectionId: string, lineId: string) =>
+  song.sections.find((s) => s.id === sectionId)?.lines.find((l) => l.id === lineId)
 
+/** Changes a section's lines, and in the same way those of the sections sharing its words. */
+function changeLines(song: Song, sectionId: string, change: (lines: Line[], here: boolean) => Line[]): Song {
+  const shared = song.sections.find((s) => s.id === sectionId)?.shared
+  return {
+    ...song,
+    sections: song.sections.map((s) =>
+      s.id === sectionId || (shared && s.shared === shared) ? { ...s, lines: change(s.lines, s.id === sectionId) } : s
+    ),
+  }
+}
+
+/** The times of new lines are those of this place; the others are still to be sung through. */
 export const insertLines = (song: Song, sectionId: string, index: number, lines: Line[]) =>
-  changeLines(song, sectionId, (all) => [...all.slice(0, index), ...lines, ...all.slice(index)])
+  changeLines(song, sectionId, (all, here) => [
+    ...all.slice(0, index),
+    ...(here ? lines : lines.map((l) => ({ ...l, at: null }))),
+    ...all.slice(index),
+  ])
 
-export const changeLine = (song: Song, sectionId: string, lineId: string, change: Partial<Line>) =>
-  changeLines(song, sectionId, (all) => all.map((l) => (l.id === lineId ? { ...l, ...change } : l)))
+/** New words go everywhere the line is shared; a time, or the words of a line of its own, stay here. */
+export function changeLine(song: Song, sectionId: string, lineId: string, change: Partial<Omit<Line, 'id' | 'own'>>): Song {
+  const { at: _, ...words } = change
+  const alone = lineOf(song, sectionId, lineId)?.own ?? false
+  return changeLines(song, sectionId, (all, here) =>
+    all.map((l) => {
+      if (l.id !== lineId) return l
+      if (here) return { ...l, ...change }
+      return alone || l.own ? l : { ...l, ...words }
+    })
+  )
+}
 
+/** Takes a line out everywhere it is shared. Words it had in one of the other places only become scraps. */
 export function removeLine(song: Song, sectionId: string, lineId: string): Song {
   // The same song when it is already gone, so that leaving its field is no undo step.
-  if (!song.sections.some((s) => s.id === sectionId && s.lines.some((l) => l.id === lineId))) return song
-  return changeLines(song, sectionId, (all) => all.filter((l) => l.id !== lineId))
+  if (!lineOf(song, sectionId, lineId)) return song
+  const without = changeLines(song, sectionId, (all) => all.filter((l) => l.id !== lineId))
+  const { shared } = song.sections.find((s) => s.id === sectionId)!
+  if (!shared) return without
+  return song.sections
+    .filter((s) => s.shared === shared && s.id !== sectionId)
+    .flatMap((s) => s.lines.filter((l) => l.id === lineId && l.own).map((l) => ({ s, l })))
+    .reduce((now, { s, l }) => keepWords(now, s, l), without)
 }
 
 export function moveLine(song: Song, sectionId: string, lineId: string, by: -1 | 1): Song {
@@ -281,10 +341,138 @@ export function scrapToLine(song: Song, scrapId: string, sectionId: string, inde
   return { song: insertLines(removeScrap(song, scrapId), sectionId, place, [line]), line }
 }
 
+/** Every version of a line, as scraps at its moment. */
+const keepWords = (song: Song, section: Section, line: Line): Song =>
+  [...new Set([line.text, ...line.others].map((text) => text.trim()))]
+    .filter(Boolean)
+    .reduce((now, text) => addScrap(now, text, line.at === null ? null : section.start + line.at), song)
+
 /** Takes a line out without losing its words. */
 export function lineToScrap(song: Song, sectionId: string, lineId: string): Song {
   const section = song.sections.find((s) => s.id === sectionId)
-  const line = section?.lines.find((l) => l.id === lineId)
+  const line = lineOf(song, sectionId, lineId)
   if (!section || !line) return song
-  return addScrap(removeLine(song, sectionId, lineId), line.text, line.at === null ? null : section.start + line.at)
+  const without = line.own ? changeLine(song, sectionId, lineId, { text: '', others: [] }) : removeLine(song, sectionId, lineId)
+  return keepWords(without, section, line)
+}
+
+/* --------------------------------------------------------- shared words */
+
+/** The sections singing the same words as this one, itself included. */
+export function sharing(song: Song, id: string): number[] {
+  const shared = song.sections.find((s) => s.id === id)?.shared
+  return shared ? song.sections.flatMap((s, i) => (s.shared === shared ? [i] : [])) : []
+}
+
+/** Words shared by one section only are not shared. */
+function tidy(song: Song): Song {
+  const count = new Map<string, number>()
+  for (const { shared } of song.sections) if (shared) count.set(shared, (count.get(shared) ?? 0) + 1)
+  if (![...count.values()].includes(1)) return song
+  return {
+    ...song,
+    sections: song.sections.map((s) =>
+      s.shared && count.get(s.shared) === 1 ? { ...s, shared: null, lines: s.lines.filter((l) => l.text.trim()).map((l) => ({ ...l, own: false })) } : s
+    ),
+  }
+}
+
+/** Gives a section words of its own again, the same for now. */
+export function separate(song: Song, id: string): Song {
+  if (!song.sections.find((s) => s.id === id)?.shared) return song
+  return tidy(
+    changeSection(song, id, (s) => ({
+      ...s,
+      shared: null,
+      // Not sung here means no line at all once it stands alone.
+      lines: s.lines.filter((l) => l.text.trim()).map((l) => ({ ...l, id: newId(), own: false })),
+    }))
+  )
+}
+
+/**
+ * Makes a section sing the words of another one, starting from its times.
+ * The words it had become scraps.
+ */
+export function useWordsOf(song: Song, id: string, sourceId: string): Song {
+  const source = song.sections.find((s) => s.id === sourceId)
+  const index = indexOfSection(song, id)
+  if (!source || index < 0 || id === sourceId || (source.shared && source.shared === song.sections[index].shared)) return song
+  const target = song.sections[index]
+  const length = sectionEnd(song, index) - target.start
+  const shared = source.shared ?? newId()
+  const lines = source.lines.map((l) => ({ ...l, own: false, at: l.at !== null && l.at < length ? l.at : null }))
+  // Where the source has a line of its own, the words are those of the other places.
+  const common = song.sections.filter((s) => s.shared === shared && s.id !== sourceId).flatMap((s) => s.lines.filter((l) => !l.own))
+  const joined = {
+    ...song,
+    sections: song.sections.map((s) => {
+      if (s.id === sourceId) return { ...s, shared }
+      if (s.id !== id) return s
+      return {
+        ...s,
+        name: s.name || source.name,
+        shared,
+        lines: lines.map((l) => {
+          const same = source.lines.find((o) => o.id === l.id)!.own ? common.find((o) => o.id === l.id) : undefined
+          return same ? { ...l, text: same.text, others: same.others } : l
+        }),
+      }
+    }),
+  }
+  // Words it shared are still sung elsewhere.
+  const lost = target.shared ? target.lines.filter((l) => l.own) : target.lines
+  return tidy(lost.reduce((now, l) => keepWords(now, target, l), joined))
+}
+
+/** Lets a shared line have other words in this place, or takes the shared ones again. */
+export function setOwn(song: Song, sectionId: string, lineId: string, own: boolean): Song {
+  const section = song.sections.find((s) => s.id === sectionId)
+  const line = lineOf(song, sectionId, lineId)
+  if (!section?.shared || !line || line.own === own) return song
+  const change = (to: Partial<Line>) =>
+    changeSection(song, sectionId, (s) => ({ ...s, lines: s.lines.map((l) => (l.id === lineId ? { ...l, ...to } : l)) }))
+  if (own) return change({ own })
+  const places = song.sections
+    .filter((s) => s.shared === section.shared && s.id !== sectionId)
+    .flatMap((s) => s.lines.filter((l) => l.id === lineId))
+  const common = places.find((l) => !l.own) ?? places[0]
+  const back = change({ own, text: common.text, others: common.others })
+  // The words given up stay with the line, as versions of it.
+  const given = [line.text, ...line.others].filter((text) => text.trim() && text !== common.text && !common.others.includes(text))
+  return given.length ? changeLine(back, sectionId, lineId, { others: [...common.others, ...new Set(given)] }) : back
+}
+
+/* ------------------------------------------------------------- versions */
+
+/** Keeps the words of a line and starts another version from them. */
+export function addVersion(song: Song, sectionId: string, lineId: string): Song {
+  const line = lineOf(song, sectionId, lineId)
+  if (!line?.text.trim() || line.others.includes(line.text)) return song
+  return changeLine(song, sectionId, lineId, { others: [...line.others, line.text] })
+}
+
+/** Another version takes the line's place, and the line takes its. */
+export function chooseVersion(song: Song, sectionId: string, lineId: string, text: string): Song {
+  const line = lineOf(song, sectionId, lineId)
+  if (!line?.others.includes(text)) return song
+  const others = line.others.flatMap((other) => (other !== text ? [other] : line.text.trim() ? [line.text] : []))
+  return changeLine(song, sectionId, lineId, { text, others })
+}
+
+export function dropVersion(song: Song, sectionId: string, lineId: string, text: string): Song {
+  const line = lineOf(song, sectionId, lineId)
+  return line ? changeLine(song, sectionId, lineId, { others: line.others.filter((other) => other !== text) }) : song
+}
+
+/**
+ * Once a line is left: an unfinished version goes away, and so does a line
+ * without words, unless being empty is what it is for.
+ */
+export function settleLine(song: Song, sectionId: string, lineId: string): Song {
+  const line = lineOf(song, sectionId, lineId)
+  if (!line) return song
+  if (line.text.trim()) return line.others.includes(line.text) ? dropVersion(song, sectionId, lineId, line.text) : song
+  if (line.others.length) return changeLine(song, sectionId, lineId, { text: line.others.at(-1)!, others: line.others.slice(0, -1) })
+  return line.own ? song : removeLine(song, sectionId, lineId)
 }
