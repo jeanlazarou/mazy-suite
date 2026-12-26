@@ -105,6 +105,26 @@ Check for cache file changes:
 ```bash
 poetry run cache-updater --dry-run --cache-file ../data/albums_cache.json http://alef1.org/music/data
 ```
+
+### When a track can't be checked
+
+Each request is tried 3 times. If a track still fails (server error, missing file, time-out, too many requests), the run goes on with the others and the cache is saved:
+
+- a track already in the cache keeps its entry as it was, so the next run checks it again
+- a new track is not added yet
+
+The report lists these tracks under "Failed files", with the reason, and the command ends with exit code 1. The exit code is 0 only when every track was checked.
+
+If the remote cache itself can't be read, the run stops and writes nothing. Only a missing cache (404) starts a new one.
+
+### Tests
+
+```bash
+poetry run pytest
+```
+
+They run the tool against a small local server that fails on purpose; nothing goes over the network.
+
 ## claude.ai proposal
 
 I'll help you create a tool to efficiently check and update the cache file. Given the requirements and the need for HTTP requests handling, I'd recommend using Python with `aiohttp` for concurrent HTTP requests, which will prevent overloading and freezing issues.
@@ -156,9 +176,7 @@ Would you like me to explain any particular part in more detail or make any adju
 │   ├── models.py        # Data models
 │   └── config.py        # Configuration handling
 ├── 📁 tests/
-│   ├── __init__.py
-│   ├── test_cli.py
-│   └── test_core.py
+│   └── test_update_cache.py
 ├── pyproject.toml
 ├── .pre-commit-config.yaml
 └── README.md

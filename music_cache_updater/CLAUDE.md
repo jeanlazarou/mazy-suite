@@ -33,7 +33,7 @@ pre-commit run --all-files  # Run all pre-commit hooks
 
 **Testing:**
 ```bash
-poetry run pytest           # Run all tests (when tests exist)
+poetry run pytest           # Run all tests
 poetry run pytest -v        # Verbose output
 ```
 
@@ -48,14 +48,14 @@ poetry run pytest -v        # Verbose output
 
 ### Data Flow
 
-1. Load remote cache from `<data_url>/albums_cache.json` (fallback to empty if not found)
+1. Load remote cache from `<data_url>/albums_cache.json` (empty if it answers 404; any other failure stops the run, nothing written)
 2. Fetch albums list from `<data_url>/albums.json`
 3. For each album, fetch `<data_url>/<album_name>.json` to get playlist
 4. For each audio file in playlists:
    - Perform HEAD request to get `Last-Modified` header
    - If file is new, modified, or has duration=0, perform full GET to download file and extract duration using mutagen
    - Otherwise, reuse existing duration from cache
-5. Generate change report (new/updated/removed files)
+5. Generate change report (new/updated/removed/failed files)
 6. Save updated cache to local file (unless `--dry-run`)
 
 ### Important Implementation Details
@@ -63,7 +63,12 @@ poetry run pytest -v        # Verbose output
 **Rate Limiting & Retry Logic:**
 - All HTTP requests include 300ms delay for rate limiting
 - Retry logic: 3 attempts with exponential backoff for 429 (rate limit) errors
-- Other client errors retry after 1 second
+- Other client errors and time-outs retry after 1 second
+
+**A track that still fails:**
+- `process_changes` keeps the entry it had in the cache, if any, and returns it in `failed` with the reason; a new one is not added
+- It counts as new or updated only once everything about it was fetched
+- The cache is saved all the same, and `main()` returns 1
 
 **URL Construction:**
 - JSON data files (albums.json, album_name.json, albums_cache.json): fetched from `data_url`
@@ -101,4 +106,4 @@ The cache file is a JSON object where keys are file paths and values contain:
 - Type hints used throughout - mypy configured for type checking
 - Pre-commit hooks enforce black formatting and isort import ordering
 - Async/await pattern used extensively - be mindful of event loop context
-- No test suite currently exists, but pytest is configured in pyproject.toml if tests are added
+- `tests/test_update_cache.py` runs `update_cache` against a local aiohttp server that can fail on purpose, with the delays removed

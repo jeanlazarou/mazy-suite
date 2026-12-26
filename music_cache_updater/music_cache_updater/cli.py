@@ -25,10 +25,10 @@ def main() -> int:
     )
     
     try:
-        asyncio.run(update_cache(config))
-        return 0
+        failed = asyncio.run(update_cache(config))
+        return 1 if failed else 0
     except Exception as e:
-        print(f"Error: {e}", file=sys.stderr)
+        print(f"Error: {str(e) or type(e).__name__}", file=sys.stderr)
         return 1
 
 if __name__ == "__main__":
