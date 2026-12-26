@@ -4,6 +4,9 @@ const BLOCK = 1024
 class Capture extends AudioWorkletProcessor {
   constructor() {
     super()
+    this.port.onmessage = () => {
+      this.stopped = true
+    }
     this.begin()
   }
 
@@ -13,6 +16,7 @@ class Capture extends AudioWorkletProcessor {
   }
 
   process([input]) {
+    if (this.stopped) return false
     if (this.filled === 0) this.frame = currentFrame
     // A mono microphone fills both sides; none at all leaves silence.
     if (input.length) {

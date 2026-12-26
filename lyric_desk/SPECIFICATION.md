@@ -106,6 +106,9 @@ in the song, and the words as they were when it was sung.
   word running past the loop's end can still be kept.
 - **Kept takes play joined,** as one voice. Where two overlap, the one kept last
   is heard. They are silent while recording.
+- **Normalized:** every take is brought to the same peak level, in the exported WAV
+  too, because a microphone through an ordinary Windows driver often comes in very
+  low.
 - **Reverb on listening:** one slider, remembered. It is never part of the stored
   take or the exported WAV, so the DAW gets the voice as it was sung.
 - **A take belongs to a moment of the song,** so correcting the map never moves it.

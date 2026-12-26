@@ -1,6 +1,6 @@
 /** The sound of the open song's takes: always as stored, decoded only once needed. */
 import { audioContext } from './player.ts'
-import { decodeWav } from './wav.ts'
+import { decodeWav, normalized } from './wav.ts'
 
 let blobs = new Map<string, Blob>()
 const buffers = new Map<string, Promise<AudioBuffer | null>>()
@@ -29,7 +29,8 @@ async function decode(blob: Blob | undefined) {
     const { samples, rate } = decodeWav(await blob.arrayBuffer())
     if (!samples.length) return null
     const buffer = audioContext().createBuffer(1, samples.length, rate)
-    buffer.copyToChannel(samples, 0)
+    // Here too, for the takes stored before they were normalized.
+    buffer.copyToChannel(normalized(samples), 0)
     return buffer
   } catch (error) {
     console.error('A take could not be read:', error)

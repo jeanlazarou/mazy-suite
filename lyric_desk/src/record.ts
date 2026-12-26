@@ -8,7 +8,7 @@ import { audioContext, player, type Voice } from './audio/player.ts'
 import { MARGIN_S, passesOf, sliceOf, worthKeeping, type Pass } from './audio/passes.ts'
 import { recorder } from './audio/recorder.ts'
 import { holdSound, soundBuffer } from './audio/sounds.ts'
-import { encodeWav } from './audio/wav.ts'
+import { encodeWav, normalized } from './audio/wav.ts'
 import { changeTakes, say, useStore } from './store.ts'
 
 const state = useStore.getState
@@ -141,7 +141,7 @@ function keepPass(pass: Pass) {
     deleted: false,
   }
   // The sound first: the song is stored with whatever is held here.
-  holdSound(take.id, encodeWav(samples, sampleRate))
+  holdSound(take.id, encodeWav(normalized(samples), sampleRate))
   changeTakes((takes) => [...takes, take])
   if (recording) set({ recording: { phase: 'on', takes: recording.takes + 1 } })
 }

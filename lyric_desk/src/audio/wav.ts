@@ -20,6 +20,19 @@ export function encodeWav(samples: Float32Array, rate: number): Blob {
   return new Blob([view.buffer as ArrayBuffer], { type: 'audio/wav' })
 }
 
+/** Just under full scale: -1 dB. */
+const NORMAL_PEAK = 0.89
+/** Without a limit, a take where nobody sings would be a roar of noise. */
+const MOST_GAIN = 100
+
+/** A voice made as loud as it can be, as a DAW normalizes a take. */
+export function normalized(samples: Float32Array<ArrayBuffer>): Float32Array<ArrayBuffer> {
+  const peak = samples.reduce((most, v) => Math.max(most, Math.abs(v)), 0)
+  if (!peak) return samples
+  const gain = Math.min(MOST_GAIN, NORMAL_PEAK / peak)
+  return samples.map((v) => v * gain)
+}
+
 /** Reads back what encodeWav wrote, sample for sample: no browser decoder, which would resample. */
 export function decodeWav(bytes: ArrayBuffer): { samples: Float32Array<ArrayBuffer>; rate: number } {
   const view = new DataView(bytes)

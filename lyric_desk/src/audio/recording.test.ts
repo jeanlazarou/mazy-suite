@@ -3,7 +3,7 @@ import type { Run } from './clock.ts'
 import { CLICK_GAP_S, CLICKS, findDelay, sweep } from './delay.ts'
 import { passesOf, sliceOf, worthKeeping } from './passes.ts'
 import { impulse } from './reverb.ts'
-import { decodeWav, encodeWav, placeInSong } from './wav.ts'
+import { decodeWav, encodeWav, normalized, placeInSong } from './wav.ts'
 
 /** Two seconds of lead-in to a loop from 10 to 14. */
 const led: Run = { startedAt: 100, from: 8, loop: { start: 10, end: 14 } }
@@ -81,6 +81,18 @@ describe('the delay', () => {
     expect(findDelay(echo([], 0), RATE)).toEqual({ problem: 'silent' })
     expect(findDelay(new Float32Array(CLICKS * CLICK_GAP_S * RATE), RATE)).toEqual({ problem: 'silent' })
     expect(findDelay(echo([0.02, 0.05, 0.08, 0.11, 0.14, 0.17, 0.2, 0.23], 0.5), RATE)).toEqual({ problem: 'unsteady' })
+  })
+})
+
+describe('normalizing', () => {
+  it('brings a quiet or a loud voice to the same level, and leaves silence and noise low', () => {
+    const peak = (samples: number[]) => Math.max(...normalized(Float32Array.from(samples)).map(Math.abs))
+    expect(peak([0.01, -0.02, 0.005])).toBeCloseTo(0.89, 4)
+    expect(peak([0.5, -1])).toBeCloseTo(0.89, 4)
+    expect(peak([0, 0])).toBe(0)
+    expect(peak([0.0005, -0.0002])).toBeCloseTo(0.05, 4)
+    const once = normalized(Float32Array.from([0.1, -0.2]))
+    normalized(once).forEach((v, i) => expect(v).toBeCloseTo(once[i], 6))
   })
 })
 

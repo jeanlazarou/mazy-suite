@@ -14,6 +14,8 @@ import { impulse } from './reverb.ts'
 const AHEAD_S = 1.3
 const TICK_MS = 100
 const FADE_S = 0.006
+/** Room for a voice on top of a song that is already as loud as it can be. */
+const HEADROOM = 0.7
 
 /** A stretch of song with a voice over it. */
 export interface Voice {
@@ -33,6 +35,7 @@ export class Player {
   onInterrupt: (run: Run) => void = () => {}
 
   private buffer: AudioBuffer | null = null
+  private mix: GainNode | null = null
   private output: GainNode | null = null
   private clickOutput: GainNode | null = null
   private source: AudioBufferSourceNode | null = null
@@ -95,7 +98,7 @@ export class Player {
       const now = audioContext().currentTime + 0.1
       const early = audioContext().createGain()
       early.gain.value = 0.5
-      early.connect(audioContext().destination)
+      early.connect(this.mix!)
       this.start(target, 0.1 + count * beat, true)
       this.countIn = early
       for (let i = 0; i < count; i++) this.click(now + i * beat, i === 0, early)
@@ -107,14 +110,18 @@ export class Player {
     const ctx = audioContext()
     void ctx.resume()
     if (!this.output || !this.clickOutput) {
+      const mix = ctx.createGain()
+      mix.gain.value = HEADROOM
+      mix.connect(ctx.destination)
+      this.mix = mix
       this.output = ctx.createGain()
-      this.output.connect(ctx.destination)
+      this.output.connect(mix)
       this.clickOutput = ctx.createGain()
-      this.clickOutput.connect(ctx.destination)
+      this.clickOutput.connect(mix)
       this.voiceOutput = ctx.createGain()
-      this.voiceOutput.connect(ctx.destination)
+      this.voiceOutput.connect(mix)
       this.reverbOutput = ctx.createGain()
-      this.voiceOutput.connect(this.room(ctx)).connect(this.reverbOutput).connect(ctx.destination)
+      this.voiceOutput.connect(this.room(ctx)).connect(this.reverbOutput).connect(mix)
       this.setVolume(this.volume)
       this.setClick(this.clickOn)
       this.setVoiceVolume(this.voiceVolume)

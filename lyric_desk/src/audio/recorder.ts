@@ -54,6 +54,7 @@ class Recorder {
 
   private stream: MediaStream | null = null
   private nodes: AudioNode[] = []
+  private capture: AudioWorkletNode | null = null
   private blocks: Block[] = []
   private holding = false
   private endFrame = 0
@@ -149,12 +150,19 @@ class Recorder {
     })
     this.stream = stream
     this.nodes = [source, capture, mute]
+    this.capture = capture
     this.endFrame = Math.round(ctx.currentTime * ctx.sampleRate)
   }
 
   close() {
     this.opening++
     this.stream?.getTracks().forEach((track) => track.stop())
+    // Disconnected is not stopped: it would go on sending silence, over the next microphone's sound.
+    if (this.capture) {
+      this.capture.port.onmessage = null
+      this.capture.port.postMessage('stop')
+      this.capture = null
+    }
     this.nodes.forEach((node) => node.disconnect())
     this.stream = null
     this.nodes = []
@@ -176,7 +184,7 @@ class Recorder {
   }
 
   /** The sound between two audio-clock times, silent where there is none. */
-  read(from: number, to: number): Float32Array {
+  read(from: number, to: number): Float32Array<ArrayBuffer> {
     const rate = audioContext().sampleRate
     const start = Math.round(from * rate)
     const out = new Float32Array(Math.max(0, Math.round(to * rate) - start))

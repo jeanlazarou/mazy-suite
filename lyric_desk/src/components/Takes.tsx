@@ -86,7 +86,7 @@ export function Takes({ index }: { index: number }) {
         </button>
         <label className="volume">
           <span>Voice volume</span>
-          <input type="range" min={0} max={3} step={0.01} value={voiceVolume} onChange={(e) => setVoiceVolume(Number(e.target.value))} />
+          <input type="range" min={0} max={2} step={0.01} value={voiceVolume} onChange={(e) => setVoiceVolume(Number(e.target.value))} />
         </label>
         <label className="volume" title="Only heard here: the takes and the WAV files stay as recorded">
           <span>Reverb</span>

@@ -76,8 +76,10 @@ takes appear under the words:
 - **Keep** the take, or drag on it to keep only a stretch.
 - **Kept takes play with the song, joined into one voice.** Where two overlap, the
   one kept last is heard. `V` turns them off and on.
+- Each take is **normalized**, as you would in a DAW: a quiet voice comes out as
+  loud as a strong one. *Voice volume* sets it against the music.
 - **Reverb** puts the takes in a room while you listen. Only there: the takes and
-  the WAV files stay as recorded. Set it to nothing if your microphone already
+  the WAV files stay dry. Set it to nothing if your microphone already
   comes in with reverb.
 - **More** has the timing (10 ms at a time), the words as they were sung, and *Save
   WAV*. That file starts where the song starts, so it lines up in a DAW.
