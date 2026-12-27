@@ -43,6 +43,7 @@ player, loaded with the demo album.
 | [drums_midi](drums_midi/) | Python CLI that turns a song into a MIDI file of its drum part (Demucs drum separation + ADTOF transcription + Beat This! beat tracking), with a tempo map that follows the song |
 | [massembler_server](massembler_server/) | Optional helper for massembler, on your own computer: finds where the vocals, drums, bass and other instruments of a song play, and its beats and bars (Demucs + Beat This!) |
 | [music_cache_updater](music_cache_updater/) | Python CLI that maintains the JSON metadata cache (id, duration, last modified) the player uses to start fast |
+| [finish_album](finish_album/) | Python CLI that takes an album from its last song to the site: checks its files, orders its songs, makes the MP3s from the mastered WAV files, completes their tags, lists what to upload and brings the metadata cache up to date |
 | [mp3-playlist-manager](mp3-playlist-manager/) | Python CLI that writes the playlist JSON metadata into the MP3 files themselves — titles, authors, and embedded cover art |
 | [song_finder](song_finder/) | Python TUI + CLI that finds a song by any name it answers to — song title, original collaboration file, author, kompoz id or lyrics — then copies the results out, renamed to the song title |
 
@@ -63,7 +64,8 @@ is the only place the words live at all. **lyrics_book** is its reader.
 A typical flow: rip or record a song → tag it with **cover_ed** → draft its lyric
 timings with **srt_generator** → fine-tune them in **player_editor** → enjoy it in
 **player**, prompt it live with **live_prompter**, or turn it into visuals with
-**gig_anim**. Months later, when the song title is all you remember and the file
+**gig_anim**. When the album has all its songs, find their order in
+**sequence-builder** and let **finish_album** take it to your site. Months later, when the song title is all you remember and the file
 is still called whatever the collaboration was named, **song_finder** takes you
 back to it.
 
