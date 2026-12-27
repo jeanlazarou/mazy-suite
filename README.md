@@ -38,7 +38,7 @@ player, loaded with the demo album.
 
 | Tool | What it does |
 |---|---|
-| [cover_ed](cover_ed/) | Desktop app (Tauri + React) to edit audio file metadata: title, authors, album, track number, artwork |
+| [cover_ed](cover_ed/) | Desktop app (Tauri + React) to edit the tags of MP3 files: title, artist, album, year, cover |
 | [srt_generator](srt_generator/) | Python CLI that drafts an SRT lyrics file from a song (Demucs vocal separation + forced alignment), to be finished in player_editor |
 | [drums_midi](drums_midi/) | Python CLI that turns a song into a MIDI file of its drum part (Demucs drum separation + ADTOF transcription + Beat This! beat tracking), with a tempo map that follows the song |
 | [massembler_server](massembler_server/) | Optional helper for massembler, on your own computer: finds where the vocals, drums, bass and other instruments of a song play, and its beats and bars (Demucs + Beat This!) |

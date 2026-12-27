@@ -1,6 +1,7 @@
 import React from 'react';
 import { Button, Group, Breadcrumbs, Text } from '@mantine/core';
 import { open } from '@tauri-apps/plugin-dialog';
+import { breadcrumbs } from '../library';
 
 interface DirectorySelectorProps {
   currentDir: string;
@@ -15,13 +16,9 @@ export const DirectorySelector: React.FC<DirectorySelectorProps> = ({ currentDir
     }
   };
 
-  const breadcrumbs = currentDir.split('/').map((part, index, array) => (
-    <Text
-      key={index}
-      style={{ cursor: 'pointer' }}
-      onClick={() => setCurrentDir(array.slice(0, index + 1).join('/'))}
-    >
-      {part || 'Root'}
+  const crumbs = breadcrumbs(currentDir).map(({ label, path }) => (
+    <Text key={path} style={{ cursor: 'pointer' }} onClick={() => setCurrentDir(path)}>
+      {label}
     </Text>
   ));
 
@@ -30,7 +27,7 @@ export const DirectorySelector: React.FC<DirectorySelectorProps> = ({ currentDir
       <Group mb="md">
         <Button onClick={handleSelectDirectory}>Select Directory</Button>
       </Group>
-      <Breadcrumbs mb="md">{breadcrumbs}</Breadcrumbs>
+      <Breadcrumbs mb="md">{crumbs}</Breadcrumbs>
     </>
   );
 };

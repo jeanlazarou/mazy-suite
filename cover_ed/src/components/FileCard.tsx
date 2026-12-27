@@ -2,8 +2,8 @@ import React from 'react';
 import { Card, Image, Text, Group, Button, Checkbox, ActionIcon } from '@mantine/core';
 import { IconPlayerPlay, IconPlayerPause } from '@tabler/icons-react';
 import { createStyles } from '@mantine/emotion';
-import { convertFileSrc } from '@tauri-apps/api/core';
 import { Mp3File } from '../types';
+import { displayTitle } from '../library';
 import { toImageUrl } from '../utils';
 
 const useStyles = createStyles((_theme) => ({
@@ -39,9 +39,8 @@ interface FileCardProps {
   selectedFiles: string[];
   setSelectedFiles: (files: string[]) => void;
   setEditingFile: (file: Mp3File | null) => void;
-  playingFile: Mp3File | null;
-  setPlayingFile: (file: Mp3File | null) => void;
-  audioRef: React.RefObject<HTMLAudioElement>;
+  isPlaying: boolean;
+  togglePlay: (file: Mp3File) => void;
 }
 
 export const FileCard: React.FC<FileCardProps> = ({
@@ -49,29 +48,10 @@ export const FileCard: React.FC<FileCardProps> = ({
   selectedFiles,
   setSelectedFiles,
   setEditingFile,
-  playingFile,
-  setPlayingFile,
-  audioRef,
+  isPlaying,
+  togglePlay,
 }) => {
   const { classes } = useStyles();
-
-  const handlePlayPause = (file: Mp3File) => {
-    if (playingFile?.path === file.path) {
-      if (audioRef.current?.paused) {
-        audioRef.current.play();
-      } else {
-        audioRef.current?.pause();
-      }
-    } else {
-      audioRef.current?.pause();
-
-      setPlayingFile(file);
-      if (audioRef.current) {
-        audioRef.current.src = convertFileSrc(file.path);
-        audioRef.current.play().catch(e => console.error("Playback failed", e));
-      }
-    }
-  };
 
   return (
     <Card shadow="sm" padding="lg" radius="md" withBorder style={{ width: 250 }} className={classes.card}>
@@ -86,7 +66,7 @@ export const FileCard: React.FC<FileCardProps> = ({
         {!file.cover_art && <Text size="xl" className={classes.noCover}>No cover</Text>}
       </Card.Section>
       <Group mt="md" mb="xs">
-        <Text>{file.title || 'Unknown Title'}</Text>
+        <Text>{displayTitle(file)}</Text>
         <Checkbox
           checked={selectedFiles.includes(file.path)}
           onChange={(event) => {
@@ -104,8 +84,8 @@ export const FileCard: React.FC<FileCardProps> = ({
         <Button variant="light" onClick={() => setEditingFile(file)}>
           Edit Metadata
         </Button>
-        <ActionIcon onClick={() => handlePlayPause(file)}>
-          {playingFile?.path === file.path && !audioRef.current?.paused ? (
+        <ActionIcon aria-label={isPlaying ? 'Pause' : 'Play'} onClick={() => togglePlay(file)}>
+          {isPlaying ? (
             <IconPlayerPause size={18} />
           ) : (
             <IconPlayerPlay size={18} />

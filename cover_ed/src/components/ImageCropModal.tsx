@@ -1,68 +1,53 @@
-import React, { useState, useCallback, useRef } from 'react';
+import React, { useState, useRef } from 'react';
 import { Modal, Button, Group } from '@mantine/core';
 import ReactCrop, { Crop } from 'react-image-crop';
 import 'react-image-crop/dist/ReactCrop.css';
+import { canvasToJpeg } from '../utils';
 
 interface ImageCropModalProps {
   isCropping: boolean;
   setIsCropping: (cropping: boolean) => void;
   originalImage: string | null;
-  setCroppedImageUrl: (url: string | null) => void;
+  onCropped: (url: string | null) => void; // null: the whole image
 }
 
 export const ImageCropModal: React.FC<ImageCropModalProps> = ({
   isCropping,
   setIsCropping,
   originalImage,
-  setCroppedImageUrl,
+  onCropped,
 }) => {
   const imageElement = useRef<HTMLImageElement>(null);
   const [crop, setCrop] = useState<Crop>({ unit: '%', width: 100, height: 100, x: 0, y: 0 });
   const [completedCrop, setCompletedCrop] = useState<Crop | null>(null);
 
-  const applyCrop = useCallback(() => {
-    if (originalImage && completedCrop) {
-      const image = document.createElement('img');
-      image.src = originalImage;
-      image.onload = () => {
-        const canvas = document.createElement('canvas');
-        const ctx = canvas.getContext('2d');
+  const applyCrop = async () => {
+    const image = imageElement.current;
+    if (!image) return;
 
-        if (!ctx) return;
-        if (!imageElement.current) return;
-
-        const scale = image.width / imageElement.current.width;
-
-        const cropX = completedCrop.x * scale;
-        const cropY = completedCrop.y * scale;
-        const cropWidth = completedCrop.width * scale;
-        const cropHeight = completedCrop.height * scale;
-
-        canvas.width = cropWidth;
-        canvas.height = cropHeight;
-
-        ctx.drawImage(
-          image,
-          cropX,
-          cropY,
-          cropWidth,
-          cropHeight,
-          0,
-          0,
-          cropWidth,
-          cropHeight
-        );
-
-        canvas.toBlob((blob) => {
-          if (blob) {
-            const url = URL.createObjectURL(blob);
-            setCroppedImageUrl(url);
-            setIsCropping(false);
-          }
-        }, 'image/jpeg', 0.95);
-      };
+    // The frame wasn't moved, or was reduced to nothing
+    if (!completedCrop?.width || !completedCrop.height) {
+      onCropped(null);
+      return;
     }
-  }, [originalImage, completedCrop, setCroppedImageUrl, setIsCropping]);
+
+    const scale = image.naturalWidth / image.width;
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(completedCrop.width * scale));
+    canvas.height = Math.max(1, Math.round(completedCrop.height * scale));
+    canvas.getContext('2d')!.drawImage(
+      image,
+      completedCrop.x * scale,
+      completedCrop.y * scale,
+      canvas.width,
+      canvas.height,
+      0,
+      0,
+      canvas.width,
+      canvas.height
+    );
+    onCropped(URL.createObjectURL(await canvasToJpeg(canvas)));
+  };
 
   return (
     <Modal opened={isCropping} onClose={() => setIsCropping(false)} title="Crop Image" size="lg">

@@ -17,9 +17,8 @@ interface FileListProps {
   selectedFiles: string[];
   setSelectedFiles: (files: string[]) => void;
   setEditingFile: (file: Mp3File | null) => void;
-  playingFile: Mp3File | null;
-  setPlayingFile: (file: Mp3File | null) => void;
-  audioRef: React.RefObject<HTMLAudioElement>;
+  playingPath: string | undefined;
+  togglePlay: (file: Mp3File) => void;
 }
 
 export const FileList: React.FC<FileListProps> = ({
@@ -27,13 +26,14 @@ export const FileList: React.FC<FileListProps> = ({
   selectedFiles,
   setSelectedFiles,
   setEditingFile,
-  playingFile,
-  setPlayingFile,
-  audioRef,
+  playingPath,
+  togglePlay,
 }) => {
   const { classes } = useStyles();
-  const [currentPage, setCurrentPage] = React.useState(1);
+  const [page, setCurrentPage] = React.useState(1);
   const itemsPerPage = 12;
+  const pageCount = Math.ceil(files.length / itemsPerPage);
+  const currentPage = Math.min(page, Math.max(1, pageCount)); // songs may have gone
 
   const paginatedFiles = files.slice(
     (currentPage - 1) * itemsPerPage,
@@ -43,21 +43,21 @@ export const FileList: React.FC<FileListProps> = ({
   return (
     <>
       <div className={classes.grid}>
-        {paginatedFiles.map((file, index) => (
+        {paginatedFiles.map(file => (
           <FileCard
-            key={index}
+            key={file.path}
             file={file}
             selectedFiles={selectedFiles}
             setSelectedFiles={setSelectedFiles}
             setEditingFile={setEditingFile}
-            playingFile={playingFile}
-            setPlayingFile={setPlayingFile}
-            audioRef={audioRef}
+            isPlaying={playingPath === file.path}
+            togglePlay={togglePlay}
           />
         ))}
       </div>
       <Pagination
-        total={Math.ceil(files.length / itemsPerPage)}
+        total={pageCount}
+        value={currentPage}
         onChange={setCurrentPage}
         mt="md"
       />
