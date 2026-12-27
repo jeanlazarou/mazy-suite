@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "mp3-playlist-manager"
-version = "1.0.0"
+version = "1.1.0"
 description = "A tool to manage MP3 playlists and metadata"
 authors = ["Jean Lazarou <jean.lazarou@gmail.com>"]
 readme = "README.md"

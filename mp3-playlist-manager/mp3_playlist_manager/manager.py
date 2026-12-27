@@ -1,10 +1,8 @@
 from pathlib import Path
 from typing import List, Optional
 
-from mutagen.mp3 import MP3
-from mutagen.id3 import ID3, TIT2, TALB, TPE1, TRCK, TYER, APIC
-
 from .exceptions import PlaylistManagerError
+from .tags import wanted_tags, write_tags
 
 class PlaylistManager:
     """Manages MP3 playlist operations including metadata and cover art updates."""
@@ -32,54 +30,6 @@ class PlaylistManager:
         if not self.playlist_file or not self.playlist_file.is_file():
             raise PlaylistManagerError(f"Playlist file not found: {self.playlist_file}")
 
-    def _write_metadata(
-        self, 
-        file_path: Path, 
-        album: str, 
-        title: str, 
-        track_num: int, 
-        year: int, 
-        artists: List[str]
-    ) -> None:
-        """Write metadata to MP3 file."""
-        try:
-            audio = MP3(file_path)
-            if not audio.tags:
-                audio.tags = ID3()
-            
-            audio.tags.add(TIT2(encoding=3, text=title))
-            audio.tags.add(TALB(encoding=3, text=album))
-            audio.tags.add(TPE1(encoding=3, text=", ".join(artists)))
-            audio.tags.add(TRCK(encoding=3, text=str(track_num)))
-            audio.tags.add(TYER(encoding=3, text=str(year)))
-            
-            audio.save()
-        except Exception as e:
-            raise PlaylistManagerError(f"Failed to write metadata: {e}")
-
-    def _add_cover_art(self, file_path: Path, cover_path: Path) -> None:
-        """Add cover art to MP3 file."""
-        try:
-            audio = MP3(file_path)
-            if not audio.tags:
-                audio.tags = ID3()
-            
-            with open(cover_path, 'rb') as cover_file:
-                mime_type = 'image/jpeg' if cover_path.suffix.lower() == '.jpg' else 'image/png'
-                audio.tags.add(
-                    APIC(
-                        encoding=3,
-                        mime=mime_type,
-                        type=3,  # Front cover
-                        desc='Cover',
-                        data=cover_file.read()
-                    )
-                )
-            
-            audio.save()
-        except Exception as e:
-            raise PlaylistManagerError(f"Failed to add cover art: {e}")
-
     def process_track(
         self,
         source: Path,
@@ -94,18 +44,9 @@ class PlaylistManager:
             import shutil
             shutil.copy2(source, target)
             
-            self._write_metadata(
-                target,
-                album=album,
-                title=track_data["title"],
-                track_num=track_num,
-                year=int(track_data["creationDate"][:4]),
-                artists=track_data["authors"]
-            )
-            
-            if cover_path:
-                self._add_cover_art(target, cover_path)
-                
+            cover = cover_path.read_bytes() if cover_path else None
+            write_tags(target, wanted_tags(track_data, album, track_num, cover))
+
         except Exception as e:
             raise PlaylistManagerError(f"Failed to process track {source.name}: {e}")
 
