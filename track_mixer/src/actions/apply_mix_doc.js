@@ -1,4 +1,4 @@
-import { useMixStore, MASTER_ID, withLane } from '../state/store';
+import { useMixStore } from '../state/store';
 import { slugify } from '../model/mixdoc';
 import { GROUP_COLORS } from './create_group';
 import { uid } from './ids';
@@ -14,29 +14,27 @@ const matchTrack = (tracks, stem) =>
   tracks.find((t) => t.fileName && t.fileName === stem.file) ??
   tracks.find((t) => slugify(t.name) === stem.id);
 
-export function applyMixDoc(doc) {
+// The mix a document describes, on the given tracks: { tracks, groups, master }
+export function mixFromDoc(doc, tracks, master) {
   const groupIdBySlug = new Map();
-  useMixStore.setState({
-    groups: doc.groups.map((g, i) => {
-      const id = uid('grp');
-      groupIdBySlug.set(g.id, id);
-      return {
-        id,
-        name: titleCase(g.id),
-        color: GROUP_COLORS[i % GROUP_COLORS.length],
-        isGroup: true,
-        env: toPoints(g.envelope),
-        regions: [],
-      };
-    }),
-    collapsedGroups: {},
+  const groups = doc.groups.map((g, i) => {
+    const id = uid('grp');
+    groupIdBySlug.set(g.id, id);
+    return {
+      id,
+      name: titleCase(g.id),
+      color: GROUP_COLORS[i % GROUP_COLORS.length],
+      isGroup: true,
+      env: toPoints(g.envelope),
+      regions: [],
+    };
   });
-  const s = useMixStore.getState();
+  let mixed = tracks;
   for (const stem of doc.stems) {
-    const track = matchTrack(s.tracks, stem);
+    const track = matchTrack(mixed, stem);
     const entry = doc.tracks[stem.id];
     if (!track || !entry) continue;
-    useMixStore.setState((st) => withLane(st, track.id, (t) => ({
+    mixed = mixed.map((t) => (t !== track ? t : {
       ...t,
       env: toPoints(entry.envelope),
       regions: toRegions(entry.regions),
@@ -44,10 +42,22 @@ export function applyMixDoc(doc) {
       mute: entry.mute,
       eq: entry.eq,
       group: stem.group ? groupIdBySlug.get(stem.group) ?? null : null,
-    })));
+    }));
   }
-  useMixStore.setState((st) => withLane(st, MASTER_ID, (m) => ({
-    ...m,
-    env: toPoints(doc.master.envelope),
-  })));
+  return { tracks: mixed, groups, master: { ...master, env: toPoints(doc.master.envelope) } };
+}
+
+// The same for a version of a shared song, where a track the document doesn't
+// name was removed from the mix
+export function versionMixFromDoc(doc, { tracks, master, durations }) {
+  const named = new Set(doc.stems.map((stem) => matchTrack(tracks, stem)?.id));
+  const kept = tracks.filter((t) => named.has(t.id));
+  return {
+    ...mixFromDoc(doc, kept, master),
+    durations: Object.fromEntries(kept.map((t) => [t.id, durations[t.id]])),
+  };
+}
+
+export function applyMixDoc(doc) {
+  useMixStore.setState((s) => ({ ...mixFromDoc(doc, s.tracks, s.master), collapsedGroups: {} }));
 }

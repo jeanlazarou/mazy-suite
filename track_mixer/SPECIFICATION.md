@@ -169,6 +169,7 @@ Same spirit and, where meaningful, same keys as player_editor:
 | Shift+drag     | Create mute region                        |
 | 1 / 2 / 3      | Fade preset on selected region            |
 | Delete, Esc    | Remove / deselect region                  |
+| V              | Back and forth between two versions       |
 | Home           | Playback to start                         |
 | ← / →          | Nudge selected point / region             |
 | Ctrl+S         | Save mix document                         |
@@ -223,6 +224,21 @@ are `[time, gain]`; regions carry their own fades.
   "markers": { "source": "Even the Past.srt" }
 }
 ```
+
+## Shared Mixes
+
+A published song is a folder of static files: the stems and `mix.json`. Links
+use the part of the address after `#`, which browsers don't send to the server:
+
+- `<mixer>#song=<folder>`: the song with its published mix.
+- `<mixer>#song=<folder>&v=1.<data>`: the same with a variation. `<data>` is
+  `{ "by", "note", "from", "doc" }`, where `doc` is a mix document, as JSON
+  compressed with deflate-raw and written in base64url. `1` is the format's
+  version.
+
+A stem missing from a variation's document was removed from that mix. The
+folder and the mixer are on the same site (elsewhere, the folder's server has to
+allow it with CORS headers).
 
 ## Suite Integration
 

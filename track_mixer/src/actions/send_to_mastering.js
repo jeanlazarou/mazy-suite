@@ -11,7 +11,7 @@ export const sendToMastering = async () => {
   const { song } = useMixStore.getState();
   const blob = await engine.exportWav();
   if (!blob) return;
-  if (song) {
+  if (song?.album) {
     const rel = `${songDir(song)}/mixdown.wav`;
     const ok = await putDataFile(rel, blob, 'audio/wav');
     if (ok) {

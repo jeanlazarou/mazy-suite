@@ -5,7 +5,8 @@ import { engine } from '../audio/engine';
 import { recordHistory, cancelGesture } from '../state/history';
 import { effectiveGain, envelopeAt } from '../model/envelope';
 import { snapTime } from '../model/snap';
-import { LANE_PAD, TRACK_HEIGHT, MASTER_HEIGHT } from './layout';
+import { originalLane, selectActiveVersion } from '../state/versions';
+import { LANE_PAD, TRACK_HEIGHT, MASTER_HEIGHT, SMALL_SCREEN } from './layout';
 import { addEnvPoint } from '../actions/add_env_point';
 import { moveEnvPoint } from '../actions/move_env_point';
 import { deleteEnvPoint } from '../actions/delete_env_point';
@@ -59,7 +60,7 @@ function drawPoints(c, points, toX, toY, selectedPointId, color) {
   }
 }
 
-function drawLane(cv, lane, sel, view, stemDuration, panMode, isTrack) {
+function drawLane(cv, lane, sel, view, stemDuration, panMode, isTrack, original) {
   const dpr = window.devicePixelRatio || 1;
   const w = cv.clientWidth;
   const h = cv.clientHeight;
@@ -126,6 +127,21 @@ function drawLane(cv, lane, sel, view, stemDuration, panMode, isTrack) {
     }
   }
 
+  // the original mix's line, where a variation differs from it
+  if (original) {
+    c.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+    c.lineWidth = 1;
+    c.setLineDash([3, 4]);
+    c.beginPath();
+    for (let x = 0; x <= w; x += 2) {
+      const t = x2t(x);
+      const y = panMode && isTrack ? p2y(envelopeAt(original.pan ?? [], t, 0)) : v2y(effectiveGain(original, t));
+      x === 0 ? c.moveTo(x, y) : c.lineTo(x, y);
+    }
+    c.stroke();
+    c.setLineDash([]);
+  }
+
   // effective gain line (envelope × regions), dimmed while editing pan
   c.globalAlpha = panMode && isTrack ? 0.35 : 1;
   c.strokeStyle = '#ffd75e';
@@ -159,6 +175,7 @@ function drawLane(cv, lane, sel, view, stemDuration, panMode, isTrack) {
 export default function Lane({ laneId, kind = 'track' }) {
   const canvasRef = useRef(null);
   const dragRef = useRef(null);
+  const tapRef = useRef(null); // time under a finger on a phone, until it proves a tap
   const [width, setWidth] = useState(0);
   const isTrack = kind === 'track'; // only tracks carry audio + regions + pan
   const lane = useMixStore(useCallback((s) => getLane(s, laneId), [laneId]));
@@ -166,6 +183,10 @@ export default function Lane({ laneId, kind = 'track' }) {
   const view = useMixStore(useShallow(selectView));
   const panMode = useMixStore((s) => s.panMode);
   const stemDuration = useMixStore((s) => s.durations[laneId]);
+  const original = useMixStore((s) => {
+    const active = selectActiveVersion(s);
+    return active && active.kind !== 'original' && lane ? originalLane(s, lane) : null;
+  });
 
   useEffect(() => {
     const cv = canvasRef.current;
@@ -175,8 +196,8 @@ export default function Lane({ laneId, kind = 'track' }) {
   }, []);
 
   useEffect(() => {
-    drawLane(canvasRef.current, lane, selection, view, stemDuration, panMode, isTrack);
-  }, [lane, selection, view, stemDuration, panMode, isTrack, width]);
+    drawLane(canvasRef.current, lane, selection, view, stemDuration, panMode, isTrack, original);
+  }, [lane, selection, view, stemDuration, panMode, isTrack, original, width]);
 
   const localPoint = (e) => {
     const rect = canvasRef.current.getBoundingClientRect();
@@ -193,6 +214,11 @@ export default function Lane({ laneId, kind = 'track' }) {
     const { mx, my, w, h } = localPoint(e);
     const m = mapper(w, h, viewNow);
     const t = m.x2t(mx);
+    if (e.pointerType === 'touch' && window.innerWidth <= SMALL_SCREEN) { // too small to draw on
+      tapRef.current = t;
+      return;
+    }
+    tapRef.current = null;
     const capture = () => canvasRef.current.setPointerCapture(e.pointerId);
     const editPan = panMode && isTrack;
 
@@ -324,6 +350,7 @@ export default function Lane({ laneId, kind = 'track' }) {
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
+      onClick={() => tapRef.current !== null && seek(tapRef.current)}
       onContextMenu={(e) => e.preventDefault()}
     />
   );

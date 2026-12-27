@@ -4,13 +4,14 @@
 
 const fileUrl = (rel) => `/__suite/file/${rel.split('/').map(encodeURIComponent).join('/')}`;
 
+// null when there is no bridge
 export async function fetchSuiteSongs() {
   try {
     const r = await fetch('/__suite/list');
-    if (!r.ok) return [];
+    if (!r.ok) return null;
     return await r.json();
   } catch {
-    return [];
+    return null; // no bridge: a static build
   }
 }
 

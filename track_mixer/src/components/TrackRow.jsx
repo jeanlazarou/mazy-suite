@@ -8,11 +8,13 @@ import { cycleTrackGroup } from '../actions/cycle_track_group';
 import { removeTrack } from '../actions/remove_track';
 import Lane from './Lane';
 import EqSliders from './EqSliders';
+import Changes from './Changes';
 
 export default function TrackRow({ laneId }) {
   const track = useMixStore(useCallback((s) => s.tracks.find((t) => t.id === laneId), [laneId]));
   const group = useMixStore(useCallback((s) => s.groups.find((g) => g.id === track?.group), [track?.group]));
   const hasGroups = useMixStore((s) => s.groups.length > 0);
+  const shared = useMixStore((s) => !!s.shared); // its audio can't be swapped: links carry only the mix
   const fileRef = useRef(null);
   if (!track) return null;
 
@@ -52,7 +54,7 @@ export default function TrackRow({ laneId }) {
             title="Mute (M)"
             onClick={() => toggleMute(laneId)}
           >M</button>
-          <button onClick={() => fileRef.current.click()}>Load…</button>
+          {!shared && <button onClick={() => fileRef.current.click()}>Load…</button>}
           <input
             ref={fileRef}
             type="file"
@@ -63,6 +65,7 @@ export default function TrackRow({ laneId }) {
           />
         </div>
         <EqSliders trackId={laneId} />
+        <Changes laneId={laneId} />
       </div>
       <div className="lane">
         <Lane laneId={laneId} kind="track" />

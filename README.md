@@ -22,7 +22,7 @@ player, loaded with the demo album.
 | [player_editor](player_editor/) | Lyrics timing editor: align SRT lyrics on the audio waveform with region editing and extensive keyboard shortcuts |
 | [live_prompter](live_prompter/) | Lyric prompter for live concerts: shows the verse coming up and the next ones, with waveform and lyric regions |
 | [gig_anim](gig_anim/) | Renders animations from track lyrics, driven by a performance definition file — for gigs and videos |
-| [track_mixer](track_mixer/) | Mixes a song's stems into a stereo mixdown by drawing level lines directly on the waveforms — no faders |
+| [track_mixer](track_mixer/) | Mixes a song's stems into a stereo mixdown by drawing level lines directly on the waveforms — no faders; a mix can be shared by link, for others to propose variations |
 | [groove_lab](groove_lab/) | Drum + bass composition tool (TypeScript + Tone.js): generate a groove, fix it on a grid, chain sections, export MIDI |
 | [massembler](massembler/) | Multi-track audio sequencer: cut clips from audio files, helped by an analysis that marks sections, loudness, tempo and key, arrange them across tracks, play back and export |
 | [sequence-builder](sequence-builder/) | Track transition tester for playlist curation: listen to endings against beginnings without loading whole files |

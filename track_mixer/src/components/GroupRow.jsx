@@ -3,6 +3,7 @@ import { useMixStore } from '../state/store';
 import { toggleGroupCollapse } from '../actions/toggle_group_collapse';
 import { deleteGroup } from '../actions/delete_group';
 import Lane from './Lane';
+import Changes from './Changes';
 
 // VCA-style lane: no audio, only a level line multiplying its members.
 export default function GroupRow({ laneId }) {
@@ -26,6 +27,7 @@ export default function GroupRow({ laneId }) {
             onClick={() => toggleGroupCollapse(laneId)}
           >{collapsed ? '▸' : '▾'} {memberCount} track{memberCount === 1 ? '' : 's'}</button>
         </div>
+        <Changes laneId={laneId} />
       </div>
       <div className="lane">
         <Lane laneId={laneId} kind="group" />

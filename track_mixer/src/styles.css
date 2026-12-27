@@ -236,3 +236,35 @@ kbd {
   .modal.help { grid-template-columns: repeat(2, 1fr); }
 }
 input[type="file"] { display: none; }
+
+/* Shared songs: the versions under the transport */
+.versions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin-bottom: 12px; flex: none; }
+.song-title { font-size: 15px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+.versions .note { user-select: text; }
+.paste { display: flex; gap: 6px; flex: 1; max-width: 460px; }
+.changes { color: var(--accent); font-size: 11px; line-height: 1.2; }
+.status { margin-bottom: 12px; }
+.problem { color: #ff9a8f; }
+.paste input, .modal.share input, .modal.share textarea {
+  width: 100%;
+  background: #0d0f14;
+  color: var(--text);
+  border: 1px solid #333848;
+  border-radius: 4px;
+  padding: 6px 8px;
+  font: inherit;
+}
+.modal.share { width: min(520px, 92vw); min-width: 0; max-width: none; padding: 20px; gap: 10px; }
+.modal.share h2 { font-size: 15px; color: var(--text); }
+.modal.share form { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.modal.share label { display: flex; flex-direction: column; gap: 4px; width: 100%; }
+.link-field { display: flex; gap: 6px; width: 100%; }
+.link-field button { flex: none; }
+
+/* A phone: for listening and comparing (SMALL_SCREEN in layout.js) */
+@media (max-width: 700px) {
+  :root { --head-w: 104px; }
+  .app { padding: 8px; }
+  .editing, .zoom, .help-btn, .eq, .head button.ghost { display: none; }
+}

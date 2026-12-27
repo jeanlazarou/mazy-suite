@@ -84,6 +84,21 @@ gain curve or audio-less group/master lanes).
   deleting. Fade regions are pure ramps across the region (no effect
   outside; the boundary jump is softened by a micro-edge just inside, per
   the micro-fades rule). Serialized as `mode` / `enabled` on regions.
+- v0.2.0: **shared mixes**. `#song=<folder>` opens a published song (its
+  `mix.json` names the stems) and `&v=1.<deflate-raw, base64url>` carries a
+  variation: a whole mix document plus `by`, `note`, `from`
+  (`src/model/variation.js`). Static files only, by choice: no server, no
+  relay, and only the site's owner can publish.
+  - `src/state/versions.js`: the store holds the active version live, the others
+    wait in `versions` with their own undo history. The original and received
+    ones never change; a store subscription starts a "mine" version at the first
+    edit, and drops it when undo goes back to the start. Actions therefore need
+    not know about versions.
+  - Tracks keep their id in every version (the buffers are shared), so audio
+    can't be loaded or added in a shared song; groups are matched by name.
+  - Below 700 px (`SMALL_SCREEN`, and styles.css) a touch only seeks.
+  - Next, agreed but not built: a published list of variations. New audio parts
+    in a variation are left out for now.
 - `sketch/index.html` — the original dependency-free prototype, kept as an
   interaction-feel reference only.
 

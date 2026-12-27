@@ -10,7 +10,7 @@ export default function SuiteBox() {
   useEffect(() => {
     if (!open) return undefined;
     setSongs(null);
-    fetchSuiteSongs().then(setSongs);
+    fetchSuiteSongs().then((found) => setSongs(found ?? []));
     const onKey = (e) => e.key === 'Escape' && setOpen(false);
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);

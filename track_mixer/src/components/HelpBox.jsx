@@ -75,6 +75,17 @@ const GROUPS = [
     ],
   },
   {
+    title: 'Shared songs',
+    items: [
+      g('Put a song online', 'Share…'),
+      g('Start a variation', 'change anything in the mix'),
+      g('Propose it to the others', 'Share… makes its link'),
+      g('Hear another version', 'click its name'),
+      k('Back and forth between two', 'V'),
+      g('Compare more variations', '+ Variation, paste a link'),
+    ],
+  },
+  {
     title: 'View',
     items: [
       k('Zoom around pointer', CTRL, 'wheel'),

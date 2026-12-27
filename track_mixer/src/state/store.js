@@ -22,6 +22,14 @@ export const useMixStore = create(() => ({
   markers: [], // [{ t, label }] from SRT — shown on the ruler, snapped to
   markersSource: null, // SRT file name, persisted in mix.json
   markersVisible: true, // also gates snapping
+  shared: null, // { dir, title } when opened from a link to a published song
+  versions: [], // of a shared song, see versions.js
+  activeVersion: null,
+  previousVersion: null, // the one V goes back to
+  loading: null, // { title, done, total } while a shared song loads
+  loadError: null, // why the shared song could not be opened
+  shareOpen: false,
+  suite: false, // the dev server's suite bridge answers
   toast: null, // transient status message
   helpOpen: false, // hotkeys & gestures reference popup
   past: [], // undo snapshots of { tracks, groups, master }

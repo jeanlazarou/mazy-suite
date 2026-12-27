@@ -6,12 +6,12 @@ import { showToast } from './show_toast';
 
 // Ctrl+S: save the non-destructive mix document. Songs opened from the
 // suite save mix.json next to their stems (via the suite bridge); ad hoc
-// sessions download it instead.
+// sessions and shared songs download it instead.
 export const saveMix = async () => {
   const { tracks, groups, master, song, markersSource } = useMixStore.getState();
   const doc = serializeMix({ tracks, groups, master, song, markersSource });
   const json = JSON.stringify(doc, null, 2) + '\n';
-  if (song) {
+  if (song?.album) {
     const ok = await putDataFile(`${songDir(song)}/mix.json`, json, 'application/json');
     if (ok) {
       showToast(`Saved ${songDir(song)}/mix.json`);

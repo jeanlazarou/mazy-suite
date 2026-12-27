@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useMixStore, MASTER_ID } from './state/store';
 import { togglePlay } from './actions/toggle_play';
 import { toggleBypass } from './actions/toggle_bypass';
+import { toggleVersion } from './actions/toggle_version';
 import { toggleSolo } from './actions/toggle_solo';
 import { toggleMute } from './actions/toggle_mute';
 import { seek } from './actions/seek';
@@ -46,12 +47,15 @@ export const processHotkeys = (e) => {
   }
 
   const s = useMixStore.getState();
+  if (s.shareOpen) return; // its buttons take Space and Enter
 
   if (e.code === 'Space') {
     e.preventDefault();
     togglePlay();
   } else if (e.key === 'b' || e.key === 'B') {
     toggleBypass();
+  } else if (e.key === 'v' || e.key === 'V') {
+    toggleVersion();
   } else if (e.key === 's' || e.key === 'S') {
     const id = targetTrackId(s);
     if (id) toggleSolo(id);

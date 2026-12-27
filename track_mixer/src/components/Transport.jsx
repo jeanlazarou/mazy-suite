@@ -16,6 +16,7 @@ import { zoomOut } from '../actions/zoom_out';
 import { zoomFit } from '../actions/zoom_fit';
 import { toggleHelp } from '../actions/toggle_help';
 import { fmtTenths } from '../utils';
+import { toggleShare } from '../actions/toggle_share';
 import SuiteBox from './SuiteBox';
 
 export const OPEN_FILES_INPUT_ID = 'open-files-input'; // Ctrl+O clicks it too
@@ -28,6 +29,8 @@ export default function Transport() {
   const panMode = useMixStore((s) => s.panMode);
   const zoomed = useMixStore((s) => s.view.duration !== null);
   const toast = useMixStore((s) => s.toast);
+  const shared = useMixStore((s) => !!s.shared);
+  const suite = useMixStore((s) => s.suite);
   const timeRef = useRef(null);
 
   useEffect(() => {
@@ -59,11 +62,11 @@ export default function Transport() {
         title="Hear raw stems, mix bypassed (B)"
         onClick={toggleBypass}
       >A/B bypass</button>
-      <button
+      {!shared && <button
         title="Open stems and/or mix.json (Ctrl+O)"
         onClick={() => document.getElementById(OPEN_FILES_INPUT_ID).click()}
-      >Open…</button>
-      <input
+      >Open…</button>}
+      {!shared && <input
         id={OPEN_FILES_INPUT_ID}
         type="file"
         multiple
@@ -72,19 +75,20 @@ export default function Transport() {
           if (e.target.files.length) openFiles(e.target.files);
           e.target.value = ''; // re-selecting the same files must fire again
         }}
-      />
-      <SuiteBox />
-      <button title="Save mix document (Ctrl+S)" onClick={saveMix}>Save</button>
-      <button onClick={exportWav}>Export WAV</button>
-      <button
+      />}
+      {suite && !shared && <SuiteBox />}
+      <button className="share-btn" title="Share this mix by link" onClick={toggleShare}>Share…</button>
+      <button className="editing" title="Save mix document (Ctrl+S)" onClick={saveMix}>Save</button>
+      <button className="editing" onClick={exportWav}>Export WAV</button>
+      {suite && !shared && <button
         title="Render the mixdown for the mix-mastering tool"
         onClick={sendToMastering}
-      >Send to mastering</button>
-      <button
+      >Send to mastering</button>}
+      {!shared && <button
         title="Add tracks from audio files (keeps the current session)"
         onClick={() => document.getElementById('add-tracks-input').click()}
-      >+ Track</button>
-      <input
+      >+ Track</button>}
+      {!shared && <input
         id="add-tracks-input"
         type="file"
         multiple
@@ -93,10 +97,10 @@ export default function Transport() {
           if (e.target.files.length) addTracks(e.target.files);
           e.target.value = '';
         }}
-      />
-      <button title="Add a VCA-style group lane" onClick={() => createGroup()}>+ Group</button>
+      />}
+      <button className="editing" title="Add a VCA-style group lane" onClick={() => createGroup()}>+ Group</button>
       <button
-        className={panMode ? 'on' : ''}
+        className={panMode ? 'editing on' : 'editing'}
         title="Edit the pan line instead of the gain line (center = middle, top = right)"
         onClick={togglePanMode}
       >Pan</button>
