@@ -1,7 +1,8 @@
 import { LyricLine } from '../types';
 
 export function parseSRT(srtContent: string): LyricLine[] {
-  const lines = srtContent.trim().split('\n\n');
+  // Windows line endings and extra blank lines are fine
+  const lines = srtContent.replace(/\r\n?/g, '\n').trim().split(/\n\s*\n/);
   const lyrics: LyricLine[] = [];
 
   for (const block of lines) {

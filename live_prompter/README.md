@@ -4,6 +4,17 @@ I need a lyric prompter for live concerts. The app uses a first JSON (see attach
 Each track title gives access to SRT files based on the track title (if the track title ends with "*" or "+", those characters are not used for the lyrics name.. See attached file "Days.txt" renamed because could not upload a "srt" extension text file. The audio file is the one from the playlist file.
 The prompter should show the verse about to come and the following ones. The app should show a waveform, and also highlight the regions where some lyrics take place. Users should be able to start/stop/restart/pause go to next/previous also select the song they want to play. Selecting a song should start playing. At the end of the songs it just stops.  
 
+## Playing a set
+
+- **Previous** and **Next** (or ← and →) follow the album or custom playlist
+  that is playing, whatever album you're looking at. Choosing a song in another
+  album makes that album the one playing.
+- **Space** plays and pauses. The shortcuts also work right after using the
+  volume slider.
+- You can reorder the custom playlist or remove songs while it plays, even the
+  one playing: Next goes on with the song after it.
+- After a reload, the last song is back, paused.
+
 ## Driving gig_anim
 
 The prompter can drive [gig_anim](../gig_anim/) running in another browser, on

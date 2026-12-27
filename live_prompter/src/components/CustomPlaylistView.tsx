@@ -7,7 +7,10 @@ import { ArrowLeft, ListMusic, Clock } from 'lucide-react';
 interface CustomPlaylistViewProps {
   customPlaylist: CustomPlaylistTrack[];
   currentTrack: Track | null;
-  onTrackSelect: (track: Track, index: number) => void;
+  // While this list is the one playing: its song, null once removed from it.
+  // Otherwise undefined, and the current song is marked wherever it is.
+  playingItemId?: string | null;
+  onTrackSelect: (index: number) => void;
   onRemove: (id: string) => void;
   onReorder: (activeId: string, overId: string) => void;
   onBack: () => void;
@@ -20,6 +23,7 @@ interface CustomPlaylistViewProps {
 export function CustomPlaylistView({
   customPlaylist,
   currentTrack,
+  playingItemId,
   onTrackSelect,
   onRemove,
   onReorder,
@@ -87,8 +91,10 @@ export function CustomPlaylistView({
                       <SortableTrackItem
                         key={item.id}
                         item={item}
-                        isActive={currentTrack?.url === item.track.url}
-                        onSelect={() => onTrackSelect(item.track, index)}
+                        isActive={playingItemId === undefined
+                          ? currentTrack?.url === item.track.url
+                          : playingItemId === item.id}
+                        onSelect={() => onTrackSelect(index)}
                         onRemove={() => onRemove(item.id)}
                       />
                     ))}

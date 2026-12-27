@@ -1,7 +1,18 @@
-import { useState, useRef, useCallback } from 'react';
+import { useState, useRef, useCallback, useEffect } from 'react';
 import { PlayerState, Track, LyricLine } from '../types';
 import WaveSurfer from 'wavesurfer.js';
 import RegionsPlugin from 'wavesurfer.js/dist/plugins/regions.js';
+
+// Enough to draw the waveform, wavesurfer's own default
+const WAVEFORM_SAMPLE_RATE = 8000;
+
+/** Decodes a song for its waveform. Fails if the file isn't audio. */
+async function decodeForWaveform(blob: Blob) {
+  const context = new OfflineAudioContext(1, 1, WAVEFORM_SAMPLE_RATE);
+  const buffer = await context.decodeAudioData(await blob.arrayBuffer());
+  const channels = Array.from({ length: buffer.numberOfChannels }, (_, i) => buffer.getChannelData(i));
+  return { channels, duration: buffer.duration };
+}
 
 export function useAudioPlayer() {
   const wavesurferRef = useRef<WaveSurfer | null>(null);
@@ -15,7 +26,13 @@ export function useAudioPlayer() {
   const [currentTrack, setCurrentTrack] = useState<Track | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isReady, setIsReady] = useState(false);
-  const [pendingTrack, setPendingTrack] = useState<{ track: Track; autoPlay: boolean } | null>(null);
+  // The song being loaded: loading another one aborts it
+  const loadRef = useRef<AbortController | null>(null);
+  // False meanwhile: the previous song's last ticks still come in
+  const loadedRef = useRef(false);
+  const playWhenReadyRef = useRef(false);
+  // A song chosen before the waveform is on the page
+  const pendingTrackRef = useRef<Track | null>(null);
 
   const updatePlayerState = useCallback(() => {
     if (wavesurferRef.current && isReady) {
@@ -29,6 +46,48 @@ export function useAudioPlayer() {
       }));
     }
   }, [isReady]);
+
+  const loadIntoWaveSurfer = useCallback(async (track: Track) => {
+    const wavesurfer = wavesurferRef.current;
+    if (!wavesurfer) return;
+
+    pendingTrackRef.current = null;
+    loadRef.current?.abort();
+    const load = new AbortController();
+    loadRef.current = load;
+
+    loadedRef.current = false;
+    setIsReady(false);
+    regionsPluginRef.current?.clearRegions();
+    wavesurfer.pause();
+    wavesurfer.setTime(0);
+    wavesurfer.setVolume(track.volume / 100);
+
+    try {
+      const response = await fetch(track.url, { signal: load.signal });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const blob = await response.blob();
+      const { channels, duration } = await decodeForWaveform(blob);
+      if (load.signal.aborted) return;
+
+      const audioReady = new Promise<void>(resolve => {
+        wavesurfer.getMediaElement().addEventListener('canplay', () => resolve(), { once: true });
+      });
+      await wavesurfer.load(URL.createObjectURL(blob), channels, duration);
+      await audioReady;
+      if (load.signal.aborted) return;
+
+      wavesurfer.setTime(0);
+      loadedRef.current = true;
+      setPlayerState(prev => ({ ...prev, duration, currentTime: 0 }));
+      setIsReady(true);
+      if (playWhenReadyRef.current) await wavesurfer.play();
+    } catch (error) {
+      if (load.signal.aborted) return;
+      console.error('Failed to load track:', error);
+      setError('Unable to load or play this audio file. The file may be missing or corrupted.');
+    }
+  }, []);
 
   const initializeWaveSurfer = useCallback((container: HTMLElement) => {
     // Destroy existing instance if any
@@ -58,69 +117,8 @@ export function useAudioPlayer() {
       plugins: [regionsPlugin],
     });
 
-    const handleReady = () => {
-      setIsReady(true);
-      updatePlayerState();
-      setError(null);
-
-      // Load pending track if any
-      if (pendingTrack) {
-        const { track, autoPlay } = pendingTrack;
-        setPendingTrack(null);
-
-        // Reset state for pending track
-        setPlayerState(prev => ({
-          ...prev,
-          volume: track.volume,
-          isPlaying: false,
-          currentTime: 0,
-          duration: 0
-        }));
-
-        // Load the track
-        setTimeout(() => {
-          if (wavesurferRef.current) {
-            try {
-              wavesurferRef.current.load(track.url);
-              wavesurferRef.current.setVolume(track.volume / 100);
-
-              const handlePendingTrackReady = () => {
-                const duration = wavesurferRef.current?.getDuration() || 0;
-
-                // Explicitly seek to beginning for pending tracks too
-                if (wavesurferRef.current) {
-                  wavesurferRef.current.seekTo(0);
-                }
-
-                setPlayerState(prev => ({
-                  ...prev,
-                  duration,
-                  currentTime: 0
-                }));
-
-                if (autoPlay) {
-                  wavesurferRef.current?.play().then(() => {
-                    setPlayerState(prev => ({ ...prev, isPlaying: true }));
-                  }).catch(error => {
-                    console.error('Auto-play failed:', error);
-                    setError('Auto-play failed. Please try playing manually.');
-                  });
-                }
-                wavesurferRef.current?.un('ready', handlePendingTrackReady);
-              };
-
-              wavesurferRef.current.on('ready', handlePendingTrackReady);
-            } catch (error) {
-              console.error('Failed to load pending track:', error);
-              setError('Failed to load audio track');
-            }
-          }
-        }, 100);
-      }
-    };
-
     const handleTimeUpdate = () => {
-      if (wavesurferRef.current) {
+      if (wavesurferRef.current && loadedRef.current) {
         const currentTime = wavesurferRef.current.getCurrentTime() || 0;
         const duration = wavesurferRef.current.getDuration() || 0;
 
@@ -151,24 +149,18 @@ export function useAudioPlayer() {
       setIsReady(false);
     };
 
-    const handleLoadStart = () => {
-      setError(null);
-      setIsReady(false);
-    };
-
     // Add event listeners
-    wavesurfer.on('ready', handleReady);
     wavesurfer.on('audioprocess', handleTimeUpdate);
     wavesurfer.on('seeking', handleTimeUpdate);
     wavesurfer.on('play', handlePlay);
     wavesurfer.on('pause', handlePause);
     wavesurfer.on('finish', handleFinish);
     wavesurfer.on('error', handleError);
-    wavesurfer.on('loading', handleLoadStart);
 
     wavesurferRef.current = wavesurfer;
+    if (pendingTrackRef.current) loadIntoWaveSurfer(pendingTrackRef.current);
     return wavesurfer;
-  }, [updatePlayerState, pendingTrack]);
+  }, [loadIntoWaveSurfer]);
 
   const createLyricRegions = useCallback((lyrics: LyricLine[]) => {
     if (!regionsPluginRef.current || !wavesurferRef.current || !isReady || lyrics.length === 0) {
@@ -203,84 +195,19 @@ export function useAudioPlayer() {
   }, [isReady]);
 
   const loadTrack = useCallback((track: Track, autoPlay: boolean = false) => {
-
-    if (!wavesurferRef.current) {
-      setPendingTrack({ track, autoPlay });
-      setCurrentTrack(track);
-      setPlayerState(prev => ({
-        ...prev,
-        volume: track.volume,
-        isPlaying: false,
-        currentTime: 0,
-        duration: 0
-      }));
-      return;
-    }
-
+    playWhenReadyRef.current = autoPlay;
     setError(null);
     setCurrentTrack(track);
-    setPendingTrack(null);
+    setPlayerState({ volume: track.volume, isPlaying: false, currentTime: 0, duration: 0 });
 
-    // Reset player state immediately for new track
-    setPlayerState(prev => ({
-      ...prev,
-      volume: track.volume,
-      isPlaying: false,
-      currentTime: 0,
-      duration: 0
-    }));
+    if (wavesurferRef.current) loadIntoWaveSurfer(track);
+    else pendingTrackRef.current = track;
+  }, [loadIntoWaveSurfer]);
 
-    // Clear existing regions
-    if (regionsPluginRef.current) {
-      regionsPluginRef.current.clearRegions();
-    }
-
-    // Set up one-time event listener for auto-play
-    const handleTrackReady = () => {
-      const duration = wavesurferRef.current?.getDuration() || 0;
-
-      // Explicitly seek to beginning
-      if (wavesurferRef.current) {
-        wavesurferRef.current.seekTo(0);
-      }
-
-      setPlayerState(prev => ({
-        ...prev,
-        duration,
-        currentTime: 0
-      }));
-      setIsReady(true);
-
-      if (autoPlay && wavesurferRef.current) {
-        wavesurferRef.current.play().then(() => {
-          setPlayerState(prev => ({ ...prev, isPlaying: true }));
-        }).catch(error => {
-          console.error('Auto-play failed:', error);
-          setError('Auto-play failed. Please try playing manually.');
-        });
-      }
-      wavesurferRef.current?.un('ready', handleTrackReady);
-    };
-
-    wavesurferRef.current.on('ready', handleTrackReady);
-
-    // Load the track
-    try {
-      // Stop current playback and reset position before loading new track
-      if (wavesurferRef.current.isPlaying()) {
-        wavesurferRef.current.pause();
-      }
-      wavesurferRef.current.seekTo(0);
-
-      wavesurferRef.current.load(track.url);
-      wavesurferRef.current.setVolume(track.volume / 100);
-    } catch (error) {
-      console.error('Failed to load track:', error);
-      setError('Failed to load audio track');
-    }
-  }, []);
+  useEffect(() => () => loadRef.current?.abort(), []);
 
   const play = useCallback(() => {
+    playWhenReadyRef.current = true;
     if (wavesurferRef.current && isReady) {
       wavesurferRef.current.play().then(() => {
         setPlayerState(prev => ({ ...prev, isPlaying: true }));
@@ -294,6 +221,7 @@ export function useAudioPlayer() {
   }, [isReady]);
 
   const pause = useCallback(() => {
+    playWhenReadyRef.current = false;
     if (wavesurferRef.current) {
       wavesurferRef.current.pause();
       setPlayerState(prev => ({ ...prev, isPlaying: false }));
@@ -301,6 +229,7 @@ export function useAudioPlayer() {
   }, []);
 
   const stop = useCallback(() => {
+    playWhenReadyRef.current = false;
     if (wavesurferRef.current) {
       wavesurferRef.current.stop();
       setPlayerState(prev => ({ ...prev, isPlaying: false, currentTime: 0 }));

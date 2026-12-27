@@ -9,35 +9,37 @@ export function useLyrics(trackTitle: string | null) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    setLyrics([]);
+    setError(null);
     if (!trackTitle) {
-      setLyrics([]);
+      setLoading(false);
       return;
     }
+    const load = new AbortController();
 
     const loadLyrics = async () => {
       setLoading(true);
-      setError(null);
-      
+
       try {
         const fileName = getLyricFileName(trackTitle);
-        const response = await fetch(`${DATA}/lyrics/${fileName}.srt`);
+        const response = await fetch(`${DATA}/lyrics/${fileName}.srt`, { signal: load.signal });
         
         if (!response.ok) {
           throw new Error(`Lyrics not found for "${fileName}"`);
         }
         
         const srtContent = await response.text();
-        const parsedLyrics = parseSRT(srtContent);
-        setLyrics(parsedLyrics);
+        if (load.signal.aborted) return;
+        setLyrics(parseSRT(srtContent));
       } catch (err) {
+        if (load.signal.aborted) return;
         setError(err instanceof Error ? err.message : 'Failed to load lyrics');
-        setLyrics([]);
-      } finally {
-        setLoading(false);
       }
+      setLoading(false);
     };
 
     loadLyrics();
+    return () => load.abort();
   }, [trackTitle]);
 
   const getCurrentLyric = (currentTime: number): LyricLine | null => {

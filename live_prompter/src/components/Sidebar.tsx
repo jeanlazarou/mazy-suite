@@ -3,6 +3,7 @@ import { Album, AlbumData, Track, CustomPlaylistTrack } from '../types';
 import { CustomPlaylistView } from './CustomPlaylistView';
 import { usePlaylistDuration, formatDuration } from '../hooks/usePlaylistDuration';
 import { DATA } from '../utils/paths';
+import { CUSTOM_PLAYLIST } from '../utils/albums';
 import {
   Music,
   ChevronRight,
@@ -27,7 +28,7 @@ interface SidebarProps {
   albumData: AlbumData | null;
   currentTrack: Track | null;
   onAlbumSelect: (albumName: string) => void;
-  onTrackSelect: (track: Track) => void;
+  onTrackSelect: (index: number) => void;
   onBackToAlbums: () => void;
   collapsed: boolean;
   onToggleCollapse: () => void;
@@ -39,8 +40,8 @@ interface SidebarProps {
   onRemoveFromCustomPlaylist: (id: string) => void;
   onReorderCustomPlaylist: (activeId: string, overId: string) => void;
   onSelectCustomPlaylist: () => void;
-  onCustomPlaylistTrackSelect: (track: Track, index: number) => void;
-  isPlayingFromCustomPlaylist: boolean;
+  onCustomPlaylistTrackSelect: (index: number) => void;
+  playingItemId?: string | null; // see CustomPlaylistView
 }
 
 export function Sidebar({
@@ -61,7 +62,8 @@ export function Sidebar({
   onRemoveFromCustomPlaylist,
   onReorderCustomPlaylist,
   onSelectCustomPlaylist,
-  onCustomPlaylistTrackSelect
+  onCustomPlaylistTrackSelect,
+  playingItemId
 }: SidebarProps) {
   const [imageErrors, setImageErrors] = useState<Set<string>>(new Set());
   const [isTransitioning, setIsTransitioning] = useState(false);
@@ -98,10 +100,6 @@ export function Sidebar({
       onBackToAlbums();
       setIsTransitioning(false);
     }, 150);
-  };
-
-  const handleTrackSelect = (track: Track) => {
-    onTrackSelect(track);
   };
 
   if (loading) {
@@ -168,12 +166,13 @@ export function Sidebar({
         ) : (
           // Expanded state - show full content
           <div className="h-full flex flex-col">
-            {selectedAlbum && albumData ? (
-              selectedAlbum === '__custom_playlist__' ? (
+            {selectedAlbum === CUSTOM_PLAYLIST || (selectedAlbum && albumData) ? (
+              selectedAlbum === CUSTOM_PLAYLIST || !albumData ? (
                 // Custom playlist view with drag-and-drop
                 <CustomPlaylistView
                   customPlaylist={customPlaylist}
                   currentTrack={currentTrack}
+                  playingItemId={playingItemId}
                   onTrackSelect={onCustomPlaylistTrackSelect}
                   onRemove={onRemoveFromCustomPlaylist}
                   onReorder={onReorderCustomPlaylist}
@@ -236,7 +235,7 @@ export function Sidebar({
                               }`}
                           >
                             <button
-                              onClick={() => handleTrackSelect(track)}
+                              onClick={() => onTrackSelect(index)}
                               className="flex-1 flex items-center gap-3 min-w-0 text-left"
                             >
                               <div className={`w-8 h-8 rounded-full flex items-center justify-center transition-all duration-200 flex-shrink-0 ${currentTrack?.url === track.url
@@ -294,10 +293,10 @@ export function Sidebar({
                     }`}>
                     {customPlaylistVisible && (
                       <button
-                        key="__custom_playlist__"
+                        key={CUSTOM_PLAYLIST}
                         onClick={onSelectCustomPlaylist}
                         className={`w-full flex items-center justify-between p-3 rounded-lg border-2 transition-all duration-200 hover:shadow-md transform hover:scale-[1.02] ${
-                          selectedAlbum === '__custom_playlist__'
+                          selectedAlbum === CUSTOM_PLAYLIST
                             ? 'border-indigo-400 bg-gradient-to-r from-indigo-50 to-purple-50 shadow-md'
                             : 'border-indigo-200 hover:border-indigo-300 bg-gradient-to-r from-indigo-50/50 to-purple-50/50 hover:from-indigo-50 hover:to-purple-50'
                         }`}

@@ -8,12 +8,11 @@ Live Prompter is a web-based lyric prompter for live concerts. It displays lyric
 
 ## Commands
 
-- `npm run dev` — Start Vite dev server
-- `npm run build` — Production build (output to `dist/`)
-- `npm run lint` — Run ESLint
-- `npm run preview` — Preview production build
-
-No test framework is configured.
+- `pnpm dev` — Start Vite dev server
+- `pnpm build` — Production build (output to `dist/`)
+- `pnpm lint` — Run ESLint
+- `pnpm preview` — Preview production build
+- `pnpm test` — Vitest, on the pure modules in `src/utils`
 
 ## Architecture
 
@@ -28,9 +27,11 @@ No test framework is configured.
 
 Data URLs go through `DATA = '../data'` (`utils/paths.ts`), never a literal `/data`: the app is also deployed on the portal site under `/mazy-suite/live_prompter/`, with the shared data one level up (see `docs/deploying-to-portal.md` at the suite root). Album covers are `{albumName}.{image}`, `image` from `albums.json`, `jpg` by default.
 
+**Two lists, kept apart:** `selectedAlbum`/`albumData` is what the sidebar shows, `playingSet` (`utils/playingSet.ts`) is what's being played. Previous and Next follow the playing set only, so one can look at another album during a song. Its items have ids, because a song can be in the custom playlist twice, and it keeps its place when the playing song is removed. The last song is saved as `live-prompter-last-song` and comes back paused after a reload.
+
 **Key hooks:**
-- `useAudioPlayer` — Wraps WaveSurfer instance, manages playback state, volume, regions
-- `useLyrics` — Fetches/parses SRT files, provides `getCurrentLyric()` and `getUpcomingLyrics()`
+- `useAudioPlayer` — Wraps WaveSurfer instance, manages playback state, volume, regions. Loading a song aborts the load before it: it fetches and decodes the file itself, as wavesurfer's own `load(url)` can't be cancelled and lets the slower of two loads win
+- `useLyrics` — Fetches/parses SRT files, also one load at a time, provides `getCurrentLyric()` and `getUpcomingLyrics()`
 - `useWaveform` — Initializes WaveSurfer in a container element
 - `useGigAnimLink` — Optional WebRTC link to gig_anim; sends a `PrompterState` (track url/title, playing) on linking and on every change, then a `PrompterTime` (position in the song) after each state and every second while playing, for gig_anim's synced `spotlight` animation
 
@@ -44,7 +45,7 @@ App (state: albums, selected album/track, playback)
 └── GigAnimLinkDialog (invite QR/text out, gig_anim's reply in, by paste or QrScanner)
 ```
 
-**Keyboard shortcuts** (defined in `App.tsx`): Space = play/pause, ← = previous track, → = next track.
+**Keyboard shortcuts** (defined in `App.tsx`): Space = play/pause, ← = previous track, → = next track. They also work with the focus on the volume slider (`utils/keyboard.ts`).
 
 **gig_anim link:** no server — `utils/peerLink.ts` makes the invite (offer) and takes the reply (answer); codes carry only the SDP fields that change (kind, mid, ICE ufrag/pwd, sha-256 fingerprint, UDP host candidates), ~175 characters, and the other side rebuilds the SDP. No STUN/TURN: same-network only. `utils/peerLink.ts` and `utils/qrCode.ts` are shared with gig_anim and must stay identical in both apps. The full design is in `docs/peer-link.md` at the suite root.
 

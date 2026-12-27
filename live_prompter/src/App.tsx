@@ -1,7 +1,12 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Album, AlbumData, Track, CustomPlaylistTrack } from './types';
 import { PrompterState } from './utils/peerLink';
 import { DATA } from './utils/paths';
+import { CUSTOM_PLAYLIST, fetchAlbum } from './utils/albums';
+import { isTypingTarget } from './utils/keyboard';
+import {
+  PlayingSet, SavedSong, albumItems, restoreSet, savedSong, startSet, step, upcomingTrack, withItems
+} from './utils/playingSet';
 import { arrayMove } from '@dnd-kit/sortable';
 import { useAudioPlayer } from './hooks/useAudioPlayer';
 import { useLyrics } from './hooks/useLyrics';
@@ -21,13 +26,14 @@ function App() {
   const [albums, setAlbums] = useState<AlbumWithTitle[]>([]);
   const [selectedAlbum, setSelectedAlbum] = useLocalStorage<string | null>('live-prompter-selected-album', null);
   const [albumData, setAlbumData] = useState<AlbumData | null>(null);
-  const [currentTrackIndex, setCurrentTrackIndex] = useLocalStorage<number>('live-prompter-track-index', -1);
+  const [playingSet, setPlayingSet] = useState<PlayingSet | null>(null);
+  const [lastSong, setLastSong] = useLocalStorage<SavedSong | null>('live-prompter-last-song', null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [albumError, setAlbumError] = useState<string | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useLocalStorage<boolean>('live-prompter-sidebar-collapsed', false);
   const [customPlaylist, setCustomPlaylist] = useLocalStorage<CustomPlaylistTrack[]>('live-prompter-custom-playlist', []);
   const [customPlaylistVisible, setCustomPlaylistVisible] = useLocalStorage<boolean>('live-prompter-custom-playlist-visible', false);
-  const [isPlayingFromCustomPlaylist, setIsPlayingFromCustomPlaylist] = useState(false);
 
   // Add waveform current time state
   const [waveformCurrentTime, setWaveformCurrentTime] = useState<number>(0);
@@ -90,11 +96,8 @@ function App() {
         const albumsWithTitles = await Promise.all(
           albumsData.map(async (album: Album) => {
             try {
-              const albumResponse = await fetch(`${DATA}/${album.name}.json`);
-              if (albumResponse.ok) {
-                const albumInfo = await albumResponse.json();
-                return { ...album, title: albumInfo.title };
-              }
+              const { title } = await fetchAlbum(album.name);
+              if (title) return { ...album, title };
             } catch {
               console.warn(`Failed to load title for album: ${album.name}`);
             }
@@ -124,42 +127,57 @@ function App() {
 
   // Load album data when album is selected
   useEffect(() => {
-    if (!selectedAlbum || selectedAlbum === '__custom_playlist__') return;
+    if (!selectedAlbum || selectedAlbum === CUSTOM_PLAYLIST) return;
+    let current = true;
 
-    const loadAlbumData = async () => {
-      try {
-        setAlbumData(null);
-
-        const response = await fetch(`${DATA}/${selectedAlbum}.json`);
-        if (!response.ok) {
-          throw new Error(`Failed to load album: ${selectedAlbum}`);
-        }
-        const data = await response.json();
-        setAlbumData(data);
-        setCurrentTrackIndex(-1);
-      } catch (error) {
+    setAlbumData(null);
+    fetchAlbum(selectedAlbum)
+      .then(data => {
+        if (current) setAlbumData(data);
+      })
+      .catch(error => {
+        if (!current) return;
+        // Back to the list: the album may have been renamed or removed
         console.error('Failed to load album data:', error);
-        setError(`Failed to load album: ${selectedAlbum}`);
-      }
-    };
+        setAlbumError(`Failed to load album: ${selectedAlbum}`);
+        setSelectedAlbum(null);
+      });
 
-    loadAlbumData();
-  }, [selectedAlbum, setCurrentTrackIndex]);
+    return () => { current = false; };
+  }, [selectedAlbum, setSelectedAlbum]);
 
   // Sync waveform time with player time
   useEffect(() => {
     setWaveformCurrentTime(playerState.currentTime);
   }, [playerState.currentTime]);
 
-  // Auto-load saved track when album data is loaded
+  const chosenRef = useRef(false);
+  const playSet = useCallback((set: PlayingSet | null) => {
+    if (!set) return;
+    chosenRef.current = true;
+    setPlayingSet(set);
+    setLastSong(savedSong(set));
+    loadTrack(set.track, true);
+  }, [loadTrack, setLastSong]);
+
+  // After a reload, bring the last song back, paused
+  const restoreRef = useRef(true);
   useEffect(() => {
-    if (albumData && currentTrackIndex >= 0 && currentTrackIndex < albumData.playlist.length && !currentTrack) {
-      const savedTrack = albumData.playlist[currentTrackIndex];
-      if (savedTrack) {
-        loadTrack(savedTrack, false); // Don't auto-play on restore
-      }
-    }
-  }, [albumData, currentTrackIndex, currentTrack, loadTrack]);
+    if (!restoreRef.current) return;
+    restoreRef.current = false;
+    if (!lastSong) return;
+
+    const restore = async () => {
+      const items = lastSong.source === CUSTOM_PLAYLIST
+        ? customPlaylist
+        : albumItems((await fetchAlbum(lastSong.source)).playlist);
+      const set = restoreSet(lastSong, items);
+      if (!set || chosenRef.current) return;
+      setPlayingSet(set);
+      loadTrack(set.track, false);
+    };
+    restore().catch(error => console.warn('Last song not restored:', error));
+  }, [lastSong, customPlaylist, loadTrack]);
 
   // Create lyric regions when lyrics are loaded and WaveSurfer is ready
   useEffect(() => {
@@ -180,34 +198,30 @@ function App() {
     }
   }, [audioError, clearError]);
 
-  const handleTrackSelect = useCallback((track: Track) => {
-    const trackIndex = albumData?.playlist.findIndex(t => t.url === track.url) ?? -1;
-    setCurrentTrackIndex(trackIndex);
-    setIsPlayingFromCustomPlaylist(false);
-    loadTrack(track, true);
-  }, [albumData, loadTrack, setCurrentTrackIndex]);
+  useEffect(() => {
+    if (!albumError) return;
+    const timeout = setTimeout(() => setAlbumError(null), 5000);
+    return () => clearTimeout(timeout);
+  }, [albumError]);
+
+  const handleTrackSelect = useCallback((index: number) => {
+    if (selectedAlbum && albumData) playSet(startSet(selectedAlbum, albumItems(albumData.playlist), index));
+  }, [selectedAlbum, albumData, playSet]);
+
+  const handleCustomPlaylistTrackSelect = useCallback((index: number) => {
+    playSet(startSet(CUSTOM_PLAYLIST, customPlaylist, index));
+  }, [customPlaylist, playSet]);
 
   const handlePrevious = useCallback(() => {
-    if (!albumData || albumData.playlist.length === 0) return;
+    if (playingSet) playSet(step(playingSet, -1));
+  }, [playingSet, playSet]);
 
-    const newIndex = currentTrackIndex === 0
-      ? albumData.playlist.length - 1
-      : currentTrackIndex - 1;
-
-    setCurrentTrackIndex(newIndex);
-    loadTrack(albumData.playlist[newIndex], true);
-  }, [albumData, currentTrackIndex, loadTrack, setCurrentTrackIndex]);
-
+  // With no song chosen yet, starts the list on screen
   const handleNext = useCallback(() => {
-    if (!albumData || albumData.playlist.length === 0) return;
-
-    const newIndex = currentTrackIndex >= albumData.playlist.length - 1
-      ? 0
-      : currentTrackIndex + 1;
-
-    setCurrentTrackIndex(newIndex);
-    loadTrack(albumData.playlist[newIndex], true);
-  }, [albumData, currentTrackIndex, loadTrack, setCurrentTrackIndex]);
+    if (playingSet) playSet(step(playingSet, 1));
+    else if (selectedAlbum === CUSTOM_PLAYLIST) handleCustomPlaylistTrackSelect(0);
+    else handleTrackSelect(0);
+  }, [playingSet, playSet, selectedAlbum, handleCustomPlaylistTrackSelect, handleTrackSelect]);
 
   const handleRestart = useCallback(() => {
     seekTo(0);
@@ -216,10 +230,7 @@ function App() {
   // Keyboard shortcuts
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      // Prevent shortcuts when typing in input fields
-      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) {
-        return;
-      }
+      if (isTypingTarget(event.target as HTMLElement | null)) return;
 
       switch (event.code) {
         case 'Space':
@@ -250,9 +261,7 @@ function App() {
   const handleBackToAlbums = useCallback(() => {
     setSelectedAlbum(null);
     setAlbumData(null);
-    setCurrentTrackIndex(-1);
-    setIsPlayingFromCustomPlaylist(false);
-  }, [setSelectedAlbum, setCurrentTrackIndex]);
+  }, [setSelectedAlbum]);
 
   // Custom playlist callbacks
   const handleToggleCustomPlaylist = useCallback(() => {
@@ -283,40 +292,13 @@ function App() {
   }, [setCustomPlaylist]);
 
   const handleSelectCustomPlaylist = useCallback(() => {
-    const customAlbumData: AlbumData = {
-      title: 'Custom Playlist',
-      playlist: customPlaylist.map(item => item.track),
-    };
-    setSelectedAlbum('__custom_playlist__');
-    setAlbumData(customAlbumData);
-    setCurrentTrackIndex(-1);
-  }, [customPlaylist, setSelectedAlbum, setCurrentTrackIndex]);
+    setSelectedAlbum(CUSTOM_PLAYLIST);
+  }, [setSelectedAlbum]);
 
-  const handleCustomPlaylistTrackSelect = useCallback((track: Track, index: number) => {
-    const customAlbumData: AlbumData = {
-      title: 'Custom Playlist',
-      playlist: customPlaylist.map(item => item.track),
-    };
-    setAlbumData(customAlbumData);
-    setSelectedAlbum('__custom_playlist__');
-    setCurrentTrackIndex(index);
-    setIsPlayingFromCustomPlaylist(true);
-    loadTrack(track, true);
-  }, [customPlaylist, loadTrack, setSelectedAlbum, setCurrentTrackIndex]);
-
-  // Sync albumData with customPlaylist when playing from it and playlist changes
+  // Changes to the custom playlist while playing it
   useEffect(() => {
-    if (isPlayingFromCustomPlaylist && selectedAlbum === '__custom_playlist__') {
-      const newPlaylist = customPlaylist.map(item => item.track);
-      setAlbumData(prev => prev ? { ...prev, playlist: newPlaylist } : prev);
-      if (currentTrack) {
-        const newIndex = newPlaylist.findIndex(t => t.url === currentTrack.url);
-        if (newIndex !== -1 && newIndex !== currentTrackIndex) {
-          setCurrentTrackIndex(newIndex);
-        }
-      }
-    }
-  }, [customPlaylist, isPlayingFromCustomPlaylist, selectedAlbum, currentTrack, currentTrackIndex, setCurrentTrackIndex]);
+    setPlayingSet(set => set?.source === CUSTOM_PLAYLIST ? withItems(set, customPlaylist) : set);
+  }, [customPlaylist]);
 
   // Handle waveform time updates and sync with player state
   const handleWaveformTimeUpdate = useCallback((currentTime: number) => {
@@ -351,21 +333,25 @@ function App() {
     );
   }
 
+  const notice = audioError
+    ? { title: 'Audio Error', text: audioError, clear: clearError }
+    : albumError ? { title: 'Album Error', text: albumError, clear: () => setAlbumError(null) } : null;
+
   return (
     <div className="h-screen bg-gradient-to-br from-indigo-50 to-purple-50 flex overflow-hidden">
       {gigAnimDialogOpen && <GigAnimLinkDialog link={gigAnimLink} onClose={closeGigAnimDialog} />}
 
-      {/* Error display for audio issues */}
-      {audioError && (
+      {/* Errors that don't stop the show */}
+      {notice && (
         <div className="fixed top-4 right-4 bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded z-50 max-w-md">
           <div className="flex">
             <div className="py-1">
-              <strong className="font-bold">Audio Error: </strong>
-              <span className="block sm:inline">{audioError}</span>
+              <strong className="font-bold">{notice.title}: </strong>
+              <span className="block sm:inline">{notice.text}</span>
             </div>
             <div className="pl-4">
               <button
-                onClick={clearError}
+                onClick={notice.clear}
                 className="text-red-700 hover:text-red-900"
               >
                 ×
@@ -396,7 +382,9 @@ function App() {
           onReorderCustomPlaylist={handleReorderCustomPlaylist}
           onSelectCustomPlaylist={handleSelectCustomPlaylist}
           onCustomPlaylistTrackSelect={handleCustomPlaylistTrackSelect}
-          isPlayingFromCustomPlaylist={isPlayingFromCustomPlaylist}
+          playingItemId={playingSet?.source === CUSTOM_PLAYLIST
+            ? (playingSet.removed ? null : playingSet.items[playingSet.index].id)
+            : undefined}
         />
       </div>
 
@@ -452,9 +440,7 @@ function App() {
                 error={lyricsError}
                 currentTime={currentTime}
                 currentTrack={currentTrack || null}
-                nextTrack={albumData && currentTrackIndex >= 0 && currentTrackIndex < albumData.playlist.length - 1
-                  ? albumData.playlist[currentTrackIndex + 1]
-                  : null}
+                nextTrack={playingSet && upcomingTrack(playingSet)}
               />
             </div>
           </div>
