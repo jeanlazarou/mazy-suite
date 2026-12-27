@@ -6,7 +6,7 @@ import { API_BASE_URL } from '../api/endpoints';
 interface FallingAnimationProps {
     lyrics: Lyric[];
     theme: Theme;
-    album: Album;
+    album: Album | undefined;
 }
 
 interface FallingItem {
@@ -26,7 +26,8 @@ export const FallingAnimation: React.FC<FallingAnimationProps> = ({ lyrics, them
         : ['#ffffff', '#cccccc', '#999999', '#666666', '#333333'];
 
     const addNewItem = useCallback(() => {
-        const isAlbumCover = Math.random() < 0.2; // 20% chance of being an album cover
+        const isAlbumCover = album !== undefined && Math.random() < 0.2; // 20% chance of being an album cover
+        if (!isAlbumCover && lyrics.length === 0) return;
         const newItem: FallingItem = {
             id: nextId,
             content: isAlbumCover ? album.coverImage : lyrics[currentLyricIndex].text,

@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { PerformanceData, Track } from './types';
+import { PerformanceData } from './types';
 import { fetchPerformanceData } from './api/endpoints';
 import { EditMode } from './components/EditMode';
 import { LyricDisplay } from './components/LyricDisplay';
 import { ExternalCommandsProvider, useExternalCommands } from './context/ExternalCommandsContext';
 import { PlaybackProvider, usePlayback } from './context/PlaybackContext';
+import { findTrackIndex, indexAfterChange } from './utils/performance';
 
 import './App.css';
 
@@ -16,14 +17,9 @@ type Command =
   | { type: 'PREVIOUS' }
   | { type: 'TOGGLE_EDIT_MODE' };
 
-// By url first, then by title: the performance usually plays the live
-// playback files while the prompter's albums point at the studio ones
-const findTrackIndex = (tracks: Track[], track: { url: string; title: string }) => {
-  const byUrl = tracks.findIndex(t => t.id === track.url);
-  return byUrl !== -1 ? byUrl : tracks.findIndex(t => t.title.toLowerCase() === track.title.toLowerCase());
-};
-
 const AppContent: React.FC = () => {
+  // Shared by the show and the editor: its changes show right away, and last
+  // until the page is reloaded
   const [performanceData, setPerformanceData] = useState<PerformanceData | null>(null);
   const [isEditMode, setIsEditMode] = useState<boolean>(false);
   const [performanceFile, setPerformanceFile] = useState<string>('default_performance.json');
@@ -34,10 +30,16 @@ const AppContent: React.FC = () => {
     isPlaying,
     setIsPlaying,
     currentTrackIndex,
-    setCurrentTrackIndex,
-    currentTrack,
-    setCurrentTrack
+    setCurrentTrackIndex
   } = usePlayback();
+  const trackCount = performanceData?.tracks.length ?? 0;
+  const currentTrack = performanceData?.tracks[currentTrackIndex];
+
+  const changePerformance = useCallback((data: PerformanceData, file?: string) => {
+    setCurrentTrackIndex(indexAfterChange(performanceData?.tracks ?? [], currentTrackIndex, data.tracks));
+    setPerformanceData(data);
+    if (file) setPerformanceFile(file);
+  }, [performanceData, currentTrackIndex, setCurrentTrackIndex]);
 
   const executeCommand = useCallback((command: Command) => {
     switch (command.type) {
@@ -48,16 +50,10 @@ const AppContent: React.FC = () => {
         setIsPlaying(true);
         break;
       case 'NEXT':
-        if (performanceData) {
-          setCurrentTrackIndex((currentTrackIndex + 1) % performanceData.tracks.length);
-        }
+        if (trackCount > 0) setCurrentTrackIndex((currentTrackIndex + 1) % trackCount);
         break;
       case 'PREVIOUS':
-        if (performanceData) {
-          setCurrentTrackIndex(
-            (currentTrackIndex - 1 + performanceData.tracks.length) % performanceData.tracks.length
-          );
-        }
+        if (trackCount > 0) setCurrentTrackIndex((currentTrackIndex - 1 + trackCount) % trackCount);
         break;
       case 'TOGGLE_EDIT_MODE':
         // Follow the prompter in show mode only, the link stays up meanwhile
@@ -65,7 +61,7 @@ const AppContent: React.FC = () => {
         setIsEditMode(!isEditMode);
         break;
     }
-  }, [isEditMode, performanceData, setIsPlaying, currentTrackIndex, setCurrentTrackIndex, setEnabled]);
+  }, [isEditMode, trackCount, setIsPlaying, currentTrackIndex, setCurrentTrackIndex, setEnabled]);
 
   // Follow the linked prompter: its track, shown while it plays. A track that
   // isn't in the performance shows nothing rather than another song's words.
@@ -126,19 +122,18 @@ const AppContent: React.FC = () => {
       document.body.style.cursor = 'default';
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isEditMode, isPlaying, executeCommand, performanceData]);
-
-  useEffect(() => {
-    if (performanceData === null) return;
-    setCurrentTrack(performanceData.tracks[currentTrackIndex]);
-  }, [performanceData, currentTrackIndex, setCurrentTrack]);
+  }, [isEditMode, isPlaying, executeCommand]);
 
   if (!performanceData) {
     return <div>Loading...</div>;
   }
 
   if (isEditMode) {
-    return <EditMode performanceFile={performanceFile} />;
+    return <EditMode
+      performanceData={performanceData}
+      performanceFile={performanceFile}
+      onChange={changePerformance}
+    />;
   }
 
   return (

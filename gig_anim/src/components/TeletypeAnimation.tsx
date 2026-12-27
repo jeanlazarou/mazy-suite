@@ -6,7 +6,7 @@ import { API_BASE_URL } from '../api/endpoints';
 interface TeletypeAnimationProps {
     lyrics: Lyric[];
     theme: Theme;
-    album: Album;
+    album: Album | undefined;
 }
 
 interface CurrentLyric {
@@ -146,7 +146,7 @@ export const TeletypeAnimation: React.FC<TeletypeAnimationProps> = ({ lyrics, th
                     transformStyle: 'preserve-3d'
                 }}
             >
-                <img
+                {album && <img
                     src={`${API_BASE_URL}/${album.coverImage}`}
                     alt={album.title}
                     style={{
@@ -156,7 +156,7 @@ export const TeletypeAnimation: React.FC<TeletypeAnimationProps> = ({ lyrics, th
                         borderRadius: '8px',
                         boxShadow: '0 8px 16px rgba(0, 0, 0, 0.2)'
                     }}
-                />
+                />}
             </motion.div>
 
             <motion.div

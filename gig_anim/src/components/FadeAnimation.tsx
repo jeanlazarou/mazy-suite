@@ -6,7 +6,7 @@ import { API_BASE_URL } from '../api/endpoints';
 interface FadeAnimationProps {
     lyrics: Lyric[];
     theme: Theme;
-    album: Album;
+    album: Album | undefined;
 }
 
 interface PositionedItem {
@@ -44,7 +44,7 @@ export const FadeAnimation: React.FC<FadeAnimationProps> = ({ lyrics, theme, alb
     // Each grid spot keeps its position while its lyric changes
     const getNextItem = (spot: number, currentId: number): PositionedItem => {
         const nextId = (currentId + 1) % lyrics.length;
-        const isAlbumCover = (Math.random() * 100) <= 13;
+        const isAlbumCover = album !== undefined && (Math.random() * 100) <= 13;
         return {
             id: nextId,
             content: isAlbumCover ? album.coverImage : lyrics[nextId].text,

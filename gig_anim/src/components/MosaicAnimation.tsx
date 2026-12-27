@@ -6,7 +6,7 @@ import { API_BASE_URL } from '../api/endpoints';
 interface MosaicAnimationProps {
   lyrics: Lyric[];
   theme: Theme;
-  album: Album;
+  album: Album | undefined;
 }
 
 const GRID = 5; // tiles per side

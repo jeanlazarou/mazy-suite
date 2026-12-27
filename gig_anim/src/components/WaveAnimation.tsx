@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Lyric, Theme } from '../types';
+import { shuffleArray } from '../utils/arrayUtils';
 
 interface WaveAnimationProps {
   lyrics: Lyric[];
@@ -28,16 +29,8 @@ const WaveAnimation: React.FC<WaveAnimationProps> = ({ lyrics, theme }) => {
 
   const createNewSet = useCallback(() => {
     const newLetters: WaveLetter[] = [];
-    const usedIndexes = new Set();
-    
-    for (let lineIndex = 0; lineIndex < 3; lineIndex++) {
-      let lyricIndex;
-      do {
-        lyricIndex = Math.floor(Math.random() * lyrics.length);
-      } while (usedIndexes.has(lyricIndex));
-      usedIndexes.add(lyricIndex);
-      
-      const text = lyrics[lyricIndex].text;
+
+    shuffleArray(lyrics).slice(0, 3).forEach(({ text }, lineIndex) => {
       const letterSpacing = window.innerWidth / (text.length + 2);
       const baseY = (window.innerHeight * (lineIndex + 1)) / 4;
       
@@ -51,7 +44,7 @@ const WaveAnimation: React.FC<WaveAnimationProps> = ({ lyrics, theme }) => {
           lineIndex
         });
       });
-    }
+    });
     return newLetters;
   }, [lyrics]);
 
@@ -65,19 +58,25 @@ const WaveAnimation: React.FC<WaveAnimationProps> = ({ lyrics, theme }) => {
 
   // Set change timer with continuous motion
   useEffect(() => {
-    const changeSet = async () => {
+    let fade: ReturnType<typeof setTimeout>;
+    const changeSet = () => {
       setIsVisible(false); // Start fade out
-      await new Promise(resolve => setTimeout(resolve, 2000)); // Wait for fade
-      setSetId(id => id + 1);
-      setLetters(createNewSet());
-      setIsVisible(true); // Start fade in
+      fade = setTimeout(() => {
+        setSetId(id => id + 1);
+        setLetters(createNewSet());
+        setIsVisible(true); // Start fade in
+      }, 2000); // Wait for fade
     };
 
     // Initial set
     setLetters(createNewSet());
+    setIsVisible(true);
     
     const interval = setInterval(changeSet, 15000);
-    return () => clearInterval(interval);
+    return () => {
+      clearInterval(interval);
+      clearTimeout(fade);
+    };
   }, [createNewSet]);
 
   return (

@@ -1,11 +1,13 @@
 import { Lyric } from "../types";
 
 export const parseSRT = (srtContent: string): Lyric[] => {
-  const lines = srtContent.trim().split("\n\n");
-  return lines.map((line) => {
-    const [, times, text] = line.split("\n");
+  const cues = srtContent.replace(/\r\n?/g, "\n").trim().split(/\n\s*\n/);
+  return cues.flatMap((cue) => {
+    const [, times, ...words] = cue.trim().split("\n");
+    const text = words.join(" ").trim();
+    if (!times?.includes(" --> ") || !text) return [];
     const [start, end] = times.split(" --> ").map(timeToSeconds);
-    return { start, end, text };
+    return [{ start, end, text }];
   });
 };
 

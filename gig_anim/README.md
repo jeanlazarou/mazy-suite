@@ -93,6 +93,10 @@ It loads a animation definition file like the following (a default file, named `
 
 It starts playing the animations on load but you can enter the editor mode.
 
+The show and the editor work on the same performance: what you change or open
+in the editor shows right away, and stays until you reload the page. **Save to
+File** downloads it, under the name of the file you opened, to keep it.
+
 ## Keyboard shortcuts
 
 | Shortcut    | Description                                    |
@@ -154,6 +158,11 @@ Universal Clipboard between Apple devices, for instance).
 
 How the link works, and why it is built that way:
 [docs/peer-link.md](../docs/peer-link.md).
+
+## Tests
+
+`pnpm test` runs the tests of the lyrics parser, the performance files and the
+grid.
 
 ## Stating in edit mode
 

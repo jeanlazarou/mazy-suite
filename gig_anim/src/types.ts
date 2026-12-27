@@ -48,7 +48,9 @@ export interface Track {
   albumId: string;
   theme: string;
   animationType: AnimationType;
-  animationDelay: number;
+  // ms before the first element shows, the next ones following one by one;
+  // unset, they all show at once. For the default animation.
+  animationDelay?: number;
   // In time with the song, or the lines at random; for the animations that
   // can do both
   followSong?: boolean;

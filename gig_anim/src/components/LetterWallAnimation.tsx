@@ -108,6 +108,7 @@ const LetterWallAnimation: React.FC<LetterWallAnimationProps> = ({ lyrics, theme
   }, [createGrid]);
 
   useEffect(() => {
+    if (lyrics.length === 0) return;
     const cycleInterval = setInterval(() => {
       const randomLyric = lyrics[Math.floor(Math.random() * lyrics.length)].text;
       updateGridWithLyric(randomLyric);

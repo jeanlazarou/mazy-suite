@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
     Box,
     Button,
@@ -16,179 +16,135 @@ import {
 } from '@mui/material';
 import { LyricDisplay } from './LyricDisplay';
 import { PerformanceData, Track, Album, AnimationType } from '../types';
-import { fetchPerformanceData, savePerformanceData, fetchAlbums, API_BASE_URL } from '../api/endpoints';
+import { savePerformanceData, fetchAlbums, API_BASE_URL } from '../api/endpoints';
 import { defaultTheme, themes } from '../themes';
 import { AlbumSelectionDialog } from './AlbumSelectionDialog';
 import { PrompterLink } from './PrompterLink';
 import { useExternalCommands } from '../context/ExternalCommandsContext';
 import { usePlayback } from '../context/PlaybackContext';
+import { readPerformance } from '../utils/performance';
 import { CAN_FOLLOW_SONG, followsSong } from '../hooks/useSongTimeline';
 
 import './EditMode.css';
 
 interface EditModeProps {
+    performanceData: PerformanceData;
     performanceFile: string;
+    // With the file's name when it's another performance
+    onChange: (data: PerformanceData, file?: string) => void;
 }
 
 export const EditMode: React.FC<EditModeProps> = ({
-    performanceFile
+    performanceData,
+    performanceFile,
+    onChange
 }) => {
-    const [performanceData, setPerformanceData] = useState<PerformanceData | null>(null);
+    const previewRef = useRef<HTMLDivElement>(null);
+    const [openError, setOpenError] = useState<string | null>(null);
     const [albums, setAlbums] = useState<Album[]>([]);
     const [isAlbumDialogOpen, setIsAlbumDialogOpen] = useState<boolean>(false);
     const { setEnabled } = useExternalCommands();
-    const { isPlaying, currentTrackIndex, setCurrentTrackIndex, setCurrentTrack } = usePlayback();
+    const { isPlaying, currentTrackIndex, setCurrentTrackIndex } = usePlayback();
 
     useEffect(() => {
-        const loadData = async () => {
-            try {
-                const [perfData, albumsData] = await Promise.all([
-                    fetchPerformanceData(performanceFile),
-                    fetchAlbums()
-                ]);
-                setPerformanceData(perfData);
-                setAlbums(albumsData);
-            } catch (error) {
-                console.error("Error loading data:", error);
-            }
+        fetchAlbums().then(setAlbums).catch(() => { /* logged; there's still the performance to edit */ });
+    }, []);
+
+    // The prompter's commands are followed in the fullscreen preview only,
+    // however it is left
+    useEffect(() => {
+        const followInFullscreen = () => {
+            setEnabled(document.fullscreenElement !== null && document.fullscreenElement === previewRef.current);
         };
-        loadData();
-    }, [performanceFile]);
+        document.addEventListener('fullscreenchange', followInFullscreen);
+        return () => document.removeEventListener('fullscreenchange', followInFullscreen);
+    }, [setEnabled]);
 
-    useEffect(() => {
-        if (performanceData) {
-            setCurrentTrack(performanceData.tracks[currentTrackIndex]);
-        }
-    }, [performanceData, currentTrackIndex, setCurrentTrack]);
+    const changeCurrentTrack = (changes: Partial<Track>) => {
+        onChange({
+            ...performanceData,
+            tracks: performanceData.tracks.map((track, index) =>
+                index === currentTrackIndex ? { ...track, ...changes } : track)
+        });
+    };
 
-    const handleTrackChange = (event: SelectChangeEvent<number>): void => {
+    const handleTrackChange = (event: SelectChangeEvent<number | ''>): void => {
         if (event.target.value || event.target.value === 0) {
             setCurrentTrackIndex(event.target.value as number);
         }
     };
 
     const handleThemeChange = (event: SelectChangeEvent<string>): void => {
-        if (performanceData && performanceData.tracks[currentTrackIndex]) {
-            const updatedTracks = [...performanceData.tracks];
-            updatedTracks[currentTrackIndex] = {
-                ...updatedTracks[currentTrackIndex],
-                theme: event.target.value as string
-            };
-            setPerformanceData({ ...performanceData, tracks: updatedTracks });
-        }
+        changeCurrentTrack({ theme: event.target.value });
     };
 
     const handleDelayChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-        if (performanceData && performanceData.tracks[currentTrackIndex]) {
-            const updatedTracks = [...performanceData.tracks];
-            updatedTracks[currentTrackIndex] = {
-                ...updatedTracks[currentTrackIndex],
-                animationDelay: parseInt(event.target.value)
-            };
-            setPerformanceData({ ...performanceData, tracks: updatedTracks });
-        }
+        changeCurrentTrack({ animationDelay: parseInt(event.target.value) || 0 });
+    };
+
+    const handleAnimationTypeChange = (event: SelectChangeEvent<AnimationType>) => {
+        changeCurrentTrack({ animationType: event.target.value as AnimationType });
+    };
+
+    const handleFollowSongChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+        changeCurrentTrack({ followSong: event.target.checked });
     };
 
     const handleFullscreen = () => {
-        const panel = document?.querySelector(".preview-panel");
-        if (panel) {
-            panel.requestFullscreen();
-            setEnabled(true);
-        }
-    }
+        previewRef.current?.requestFullscreen().catch(error => console.error('No fullscreen:', error));
+    };
 
     const handleSave = () => {
-        if (performanceData) {
-            savePerformanceData(performanceFile, performanceData);
-        }
+        savePerformanceData(performanceFile, performanceData);
     };
 
     const handleTracksSelected = (selectedTracks: Track[], selectedAlbums: Album[]) => {
-        if (performanceData) {
-            setPerformanceData(prevData => {
-
-                if (!prevData) return null;
-
-                return {
-                    ...prevData,
-                    tracks: selectedTracks.map(track => ({
-                        ...track,
-                        theme: track.theme || 'default',
-                        animationDelay: track.animationDelay || 0
-                    })),
-                    albums: selectedAlbums,
-                }
-
-            });
-        }
+        onChange({
+            ...performanceData,
+            tracks: selectedTracks.map(track => ({
+                ...track,
+                theme: track.theme || 'default',
+                animationDelay: track.animationDelay || 0
+            })),
+            albums: selectedAlbums,
+        });
         setIsAlbumDialogOpen(false);
     };
 
     const handleNewProject = () => {
-        setPerformanceData({
+        setOpenError(null);
+        onChange({
             title: 'New Project',
             date: new Date().toISOString().split('T')[0],
             albums: [],
             tracks: [],
             themes: []
-        });
+        }, 'new_performance.json');
     };
 
-    const handleOpenProject = async () => {
+    const handleOpenProject = () => {
         const fileInput = document.createElement('input');
         fileInput.type = 'file';
         fileInput.accept = '.json';
-        fileInput.onchange = async (e) => {
-            const file = (e.target as HTMLInputElement).files?.[0];
-            if (file) {
-                const reader = new FileReader();
-                reader.onload = async (e) => {
-                    const content = e.target?.result as string;
-                    const data: PerformanceData = JSON.parse(content);
-
-                    const tracks = data.tracks.map((t) => ({ ...t, id: t.url }));
-
-                    data.tracks = tracks;
-
-                    setPerformanceData(data);
-                };
-                reader.readAsText(file);
+        fileInput.onchange = async () => {
+            const file = fileInput.files?.[0];
+            if (!file) return;
+            try {
+                onChange(readPerformance(JSON.parse(await file.text())), file.name);
+                setOpenError(null);
+            } catch (error) {
+                console.error('Error opening project:', error);
+                setOpenError(`${file.name} isn't a performance file`);
             }
         };
         fileInput.click();
     };
 
-    const handleAnimationTypeChange = (event: SelectChangeEvent<AnimationType>) => {
-        if (performanceData && performanceData.tracks[currentTrackIndex]) {
-            const updatedTracks = [...performanceData.tracks];
-            updatedTracks[currentTrackIndex] = {
-                ...updatedTracks[currentTrackIndex],
-                animationType: event.target.value as AnimationType
-            };
-            setPerformanceData({ ...performanceData, tracks: updatedTracks });
-        }
-    };
-
-    const handleFollowSongChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-        if (performanceData && performanceData.tracks[currentTrackIndex]) {
-            const updatedTracks = [...performanceData.tracks];
-            updatedTracks[currentTrackIndex] = {
-                ...updatedTracks[currentTrackIndex],
-                followSong: event.target.checked
-            };
-            setPerformanceData({ ...performanceData, tracks: updatedTracks });
-        }
-    };
-
-    if (!performanceData || !albums) {
-        return <div>Loading...</div>;
-    }
-
     const currentTrack = performanceData.tracks[currentTrackIndex];
 
     return (
         <div className="edit-mode">
-            <div className="preview-panel">
+            <div className="preview-panel" ref={previewRef}>
                 {isPlaying && currentTrack && <LyricDisplay
                     performanceData={performanceData}
                     currentTrack={currentTrack}
@@ -201,7 +157,7 @@ export const EditMode: React.FC<EditModeProps> = ({
                     <Select
                         label="Track"
                         id="track-select"
-                        value={currentTrackIndex}
+                        value={currentTrack ? currentTrackIndex : ''}
                         onChange={handleTrackChange}
                     >
                         {performanceData.tracks.map((track, index) => (
@@ -295,6 +251,7 @@ export const EditMode: React.FC<EditModeProps> = ({
                     <Button variant="contained" color="primary" onClick={handleOpenProject} fullWidth>
                         Open Project
                     </Button>
+                    {openError && <Typography variant="body2" color="error">{openError}</Typography>}
                 </Box>
                 <Box mt={2}>
                     <Button variant="contained" color="primary" onClick={handleSave} fullWidth>

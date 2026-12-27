@@ -1,13 +1,10 @@
 import React, { createContext, useContext, useState, ReactNode } from 'react';
-import { Track } from '../types';
 
 interface PlaybackContextType {
   isPlaying: boolean;
   setIsPlaying: (playing: boolean) => void;
   currentTrackIndex: number;
   setCurrentTrackIndex: (index: number) => void;
-  currentTrack: Track | null;
-  setCurrentTrack: (track: Track | null) => void;
 }
 
 const PlaybackContext = createContext<PlaybackContextType | null>(null);
@@ -19,7 +16,6 @@ interface PlaybackProviderProps {
 export const PlaybackProvider: React.FC<PlaybackProviderProps> = ({ children }) => {
   const [isPlaying, setIsPlaying] = useState(true);
   const [currentTrackIndex, setCurrentTrackIndex] = useState(0);
-  const [currentTrack, setCurrentTrack] = useState<Track | null>(null);
 
   return (
     <PlaybackContext.Provider value={{
@@ -27,8 +23,6 @@ export const PlaybackProvider: React.FC<PlaybackProviderProps> = ({ children }) 
       setIsPlaying,
       currentTrackIndex,
       setCurrentTrackIndex,
-      currentTrack,
-      setCurrentTrack,
     }}>
       {children}
     </PlaybackContext.Provider>

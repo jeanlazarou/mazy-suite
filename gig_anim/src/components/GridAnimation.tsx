@@ -2,6 +2,7 @@ import React, { useEffect, useMemo } from 'react';
 import { useAnimate } from 'framer-motion';
 import { Lyric, Theme } from '../types';
 import { useSongTimeline } from '../hooks/useSongTimeline';
+import { gridCells } from '../utils/gridCells';
 
 interface GridAnimationProps {
     lyrics: Lyric[];
@@ -22,11 +23,8 @@ export const GridAnimation: React.FC<GridAnimationProps> = ({ lyrics, theme, fol
     const [scope, animate] = useAnimate();
 
     const columns = Math.floor(window.innerWidth / CELL_WIDTH);
-    const rows = Math.floor(window.innerHeight / CELL_HEIGHT);
-    const cells = useMemo(() => song.length === 0 ? [] :
-        Array.from({ length: columns * rows }, (_, index) => song[index % song.length].text),
-        [song, columns, rows]
-    );
+    const minRows = Math.floor(window.innerHeight / CELL_HEIGHT);
+    const { cells, rows } = useMemo(() => gridCells(song, columns, minRows), [song, columns, minRows]);
 
     const colors = useMemo(() =>
         Array.isArray(theme.textColors)
@@ -66,6 +64,7 @@ export const GridAnimation: React.FC<GridAnimationProps> = ({ lyrics, theme, fol
             width: '100vw',
             overflow: 'hidden',
             padding: '15px',
+            boxSizing: 'border-box',
             background: theme.backgroundColor
         }}>
             {cells.map((cell, index) => (
@@ -79,7 +78,8 @@ export const GridAnimation: React.FC<GridAnimationProps> = ({ lyrics, theme, fol
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        fontSize: '1.7rem',
+                        // Smaller if there are many rows, for two lines to fit in each
+                        fontSize: `min(1.7rem, ${36 / rows}vh)`,
                         overflow: 'hidden',
                         lineHeight: '0.9',
                         wordWrap: 'break-word'

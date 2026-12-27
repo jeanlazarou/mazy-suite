@@ -6,7 +6,7 @@ import { API_BASE_URL } from '../api/endpoints';
 interface CarouselAnimationProps {
     lyrics: Lyric[];
     theme: Theme;
-    album: Album;
+    album: Album | undefined;
 }
 
 export const CarouselAnimation: React.FC<CarouselAnimationProps> = ({ lyrics, theme, album }) => {
@@ -74,7 +74,7 @@ export const CarouselAnimation: React.FC<CarouselAnimationProps> = ({ lyrics, th
                     {lyrics[currentIndex]?.text}
                 </motion.div>
             </AnimatePresence>
-            <motion.img
+            {album && <motion.img
                 src={`${API_BASE_URL}/${album.coverImage}`}
                 alt="Album Cover"
                 animate={coverPosition}
@@ -88,7 +88,7 @@ export const CarouselAnimation: React.FC<CarouselAnimationProps> = ({ lyrics, th
                     boxShadow: '0 0 10px rgba(0,0,0,0.3)',
                     zIndex: 1
                 }}
-            />
+            />}
         </div>
     );
 };

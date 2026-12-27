@@ -7,7 +7,7 @@ import { useSongTimeline } from '../hooks/useSongTimeline';
 interface SpiralAnimationProps {
   lyrics: Lyric[];
   theme: Theme;
-  album: Album;
+  album: Album | undefined;
   follow: boolean;
 }
 
@@ -106,7 +106,7 @@ const SpiralAnimation: React.FC<SpiralAnimationProps> = ({ lyrics, theme, album,
       perspective: '100vw'
     }}>
       {/* On the spiral's axis, so as blurred as the lines halfway round */}
-      <img
+      {album && <img
         src={`${API_BASE_URL}/${album.coverImage}`}
         alt=""
         style={{
@@ -122,7 +122,7 @@ const SpiralAnimation: React.FC<SpiralAnimationProps> = ({ lyrics, theme, album,
           opacity: 0.3,
           zIndex: 500
         }}
-      />
+      />}
       {/* Only the lines around the one in focus: at random, they never end */}
       {lines.slice(Math.max(0, focus - WINDOW), focus + WINDOW + 1).map((line, k) => {
         const i = Math.max(0, focus - WINDOW) + k;

@@ -26,6 +26,7 @@ const TypewriterAnimation: React.FC<TypewriterAnimationProps> = ({ lyrics, theme
 
   // Function to start typing a new line
   const addNewLine = useCallback(() => {
+    if (lyrics.length === 0) return;
     const lyricIndex = Math.floor(Math.random() * lyrics.length);
     const newLine: TypewriterLine = {
       id: nextId,

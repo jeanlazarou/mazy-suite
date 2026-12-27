@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Lyric, PerformanceData, Track } from '../types';
 import { AnimatedElement } from './AnimatedElement';
+import { AnimationGuard } from './AnimationGuard';
 import { themes } from '../themes';
 import { shuffleArray } from '../utils/arrayUtils';
 import { API_BASE_URL } from '../api/endpoints';
@@ -48,18 +49,18 @@ export const LyricDisplay: React.FC<LyricDisplayProps> = ({ performanceData, cur
     const [currentLyricIndex, setCurrentLyricIndex] = useState<number>(0);
 
     useEffect(() => {
-        const loadLyrics = async () => {
-            try {
-                const fetchedLyrics = await fetchLyrics(currentTrack.title);
-                setLyrics(shuffleArray(fetchedLyrics));
-            } catch (error) {
-                console.error("Error fetching lyrics:", error);
-            }
-        };
+        const load = new AbortController();
 
-        loadLyrics();
+        setLyrics([]);
         setCurrentLyricIndex(0); // Reset lyric index when track changes
-    }, [currentTrack]);
+        fetchLyrics(currentTrack.title, load.signal)
+            .then(fetched => {
+                if (!load.signal.aborted) setLyrics(shuffleArray(fetched));
+            })
+            .catch(() => { /* logged; shown without words */ });
+
+        return () => load.abort();
+    }, [currentTrack.title]);
 
     useEffect(() => {
         const interval = setInterval(() => {
@@ -76,7 +77,9 @@ export const LyricDisplay: React.FC<LyricDisplayProps> = ({ performanceData, cur
 
     const displayedElements = useMemo(() => {
         const allElements = [
-            { content: `${API_BASE_URL}/${currentAlbum?.coverImage}`, isImage: true, isHighlighted: false },
+            ...(currentAlbum
+                ? [{ content: `${API_BASE_URL}/${currentAlbum.coverImage}`, isImage: true, isHighlighted: false }]
+                : []),
             { content: performanceData.title },
             { content: currentTrack.title },
             { content: currentAlbum?.title || 'Unknown Album' },
@@ -96,17 +99,17 @@ export const LyricDisplay: React.FC<LyricDisplayProps> = ({ performanceData, cur
             case "grid":
                 return <GridAnimation lyrics={lyrics} theme={currentTheme} follow={follow} />;
             case "teletype":
-                return <TeletypeAnimation lyrics={lyrics} theme={currentTheme} album={currentAlbum!} />;
+                return <TeletypeAnimation lyrics={lyrics} theme={currentTheme} album={currentAlbum} />;
             case 'carousel':
-                return <CarouselAnimation lyrics={lyrics} theme={currentTheme} album={currentAlbum!} />;
+                return <CarouselAnimation lyrics={lyrics} theme={currentTheme} album={currentAlbum} />;
             case 'falling':
-                return <FallingAnimation lyrics={lyrics} theme={currentTheme} album={currentAlbum!} />;
+                return <FallingAnimation lyrics={lyrics} theme={currentTheme} album={currentAlbum} />;
             case 'fade':
-                return <FadeAnimation lyrics={lyrics} theme={currentTheme} album={currentAlbum!} />;
+                return <FadeAnimation lyrics={lyrics} theme={currentTheme} album={currentAlbum} />;
             case 'manuscript':
-                return <ManuscriptAnimation lyrics={lyrics} theme={currentTheme} album={currentAlbum!} />;
+                return <ManuscriptAnimation lyrics={lyrics} theme={currentTheme} album={currentAlbum} />;
             case 'spiral':
-                return <SpiralAnimation lyrics={lyrics} theme={currentTheme} album={currentAlbum!} follow={follow} />;
+                return <SpiralAnimation lyrics={lyrics} theme={currentTheme} album={currentAlbum} follow={follow} />;
             case 'typewriter':
                 return <TypewriterAnimation lyrics={lyrics} theme={currentTheme} />;
             case 'wall':
@@ -128,7 +131,7 @@ export const LyricDisplay: React.FC<LyricDisplayProps> = ({ performanceData, cur
             case 'neon':
                 return <NeonAnimation lyrics={lyrics} theme={currentTheme} />;
             case 'mosaic':
-                return <MosaicAnimation lyrics={lyrics} theme={currentTheme} album={currentAlbum!} />;
+                return <MosaicAnimation lyrics={lyrics} theme={currentTheme} album={currentAlbum} />;
             case 'glitch':
                 return <GlitchAnimation lyrics={lyrics} theme={currentTheme} />;
             case 'spotlight':
@@ -149,7 +152,7 @@ export const LyricDisplay: React.FC<LyricDisplayProps> = ({ performanceData, cur
                                 isImage={element.isImage}
                                 isHighlighted={element.isHighlighted}
                                 theme={currentTheme}
-                                delay={currentTrack.animationDelay + index * 100}
+                                delay={currentTrack.animationDelay === undefined ? 0 : currentTrack.animationDelay + index * 100}
                             />
                         ))}
                     </>
@@ -167,7 +170,7 @@ export const LyricDisplay: React.FC<LyricDisplayProps> = ({ performanceData, cur
                     exit={{ opacity: 0 }}
                     transition={{ duration: 0.5 }}
                 >
-                    {renderAnimation()}
+                    <AnimationGuard key={currentTrack.animationType}>{renderAnimation()}</AnimationGuard>
                 </motion.div>
             </AnimatePresence>
         </div>

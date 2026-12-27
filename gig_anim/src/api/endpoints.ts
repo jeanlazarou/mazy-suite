@@ -1,6 +1,7 @@
 import { PerformanceData, Lyric, Album, Track } from "../types";
 import { fileFromTitle } from "../utils/fileUtils";
 import { parseSRT } from "../utils/lyricsUtils";
+import { readPerformance } from "../utils/performance";
 
 // Relative so the app also works one level deep, as on the portal site
 // (`../data` resolves the same as `/data` when served at the domain root,
@@ -16,22 +17,18 @@ export const fetchPerformanceData = async (
     if (!response.ok) {
       throw new Error(`HTTP error! status: ${response.status}`);
     }
-    const data: PerformanceData = await response.json();
-    const tracks = data.tracks.map((t) => ({ ...t, id: t.url }));
-
-    data.tracks = tracks;
-
-    return data;
+    return readPerformance(await response.json());
   } catch (error) {
     console.error("Error fetching performance data:", error);
     throw error;
   }
 };
 
-export const fetchLyrics = async (trackTitle: string): Promise<Lyric[]> => {
+export const fetchLyrics = async (trackTitle: string, signal?: AbortSignal): Promise<Lyric[]> => {
   try {
     const response = await fetch(
-      `${API_BASE_URL}/lyrics/${fileFromTitle(trackTitle)}.srt`
+      `${API_BASE_URL}/lyrics/${fileFromTitle(trackTitle)}.srt`,
+      { signal }
     );
     if (!response.ok) {
       throw new Error(`HTTP error! status: ${response.status}`);
@@ -39,7 +36,7 @@ export const fetchLyrics = async (trackTitle: string): Promise<Lyric[]> => {
     const text = await response.text();
     return parseSRT(text);
   } catch (error) {
-    console.error("Error fetching lyrics:", error);
+    if (!signal?.aborted) console.error("Error fetching lyrics:", error);
     throw error;
   }
 };
@@ -61,6 +58,11 @@ export const savePerformanceData = (
   URL.revokeObjectURL(url);
 };
 
+interface AlbumEntry {
+  name: string;
+  image?: string; // cover file extension
+}
+
 export const fetchAlbums = async (): Promise<Album[]> => {
   try {
     const response = await fetch(`${API_BASE_URL}/albums.json`);
@@ -69,22 +71,24 @@ export const fetchAlbums = async (): Promise<Album[]> => {
     }
     const albumsList = await response.json();
     const albumsWithDetails = await Promise.all(
-      albumsList.map(async (album: any) => {
-        const detailsResponse = await fetch(
-          `${API_BASE_URL}/${album.name}.json`
-        );
-        const details = await detailsResponse.json();
-        return {
-          id: album.name,
-          name: details.title, // Use the title from the album JSON file
-          color: album.color,
-          image: album.image,
-          displayColor: album.displayColor,
-          coverImage: `${album.name}.${album.image || "jpg"}`,
-        };
+      albumsList.map(async (album: AlbumEntry): Promise<Album[]> => {
+        try {
+          const detailsResponse = await fetch(`${API_BASE_URL}/${album.name}.json`);
+          const { title } = await detailsResponse.json();
+          return [{
+            id: album.name,
+            name: title,
+            title,
+            coverImage: `${album.name}.${album.image || "jpg"}`,
+          }];
+        } catch (error) {
+          // The other albums can still be used
+          console.error(`Error fetching album ${album.name}:`, error);
+          return [];
+        }
       })
     );
-    return albumsWithDetails;
+    return albumsWithDetails.flat();
   } catch (error) {
     console.error("Error fetching albums:", error);
     throw error;

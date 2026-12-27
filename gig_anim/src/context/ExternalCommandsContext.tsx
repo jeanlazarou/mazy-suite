@@ -51,6 +51,11 @@ export const ExternalCommandsProvider: React.FC<ExternalCommandsProviderProps> =
     if (linkStatus !== 'waiting') setReply(null);
   }, [linkStatus]);
 
+  // Without a link, its last command isn't to be followed again
+  useEffect(() => {
+    if (linkStatus === 'off' || linkStatus === 'lost') setPrompterState(null);
+  }, [linkStatus]);
+
   const unlink = useCallback(() => {
     linkRef.current?.close();
     linkRef.current = null;

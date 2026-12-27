@@ -10,7 +10,7 @@ import "../vendor/khoshnus/style.css";
 interface ManuscriptAnimationProps {
   lyrics: Lyric[];
   theme: Theme;
-  album: Album;
+  album: Album | undefined;
 }
 
 function drawTextColor(theme: Theme): string {
@@ -181,7 +181,7 @@ export const ManuscriptAnimation: React.FC<ManuscriptAnimationProps> = ({ lyrics
       } catch (error) {
         console.error('Error initializing manuscript:', error);
         // Attempt recovery
-        setTimeout(startAnimation, 1000);
+        timeoutRef.current = setTimeout(startAnimation, 1000);
         return;
       }
     };
@@ -221,7 +221,7 @@ export const ManuscriptAnimation: React.FC<ManuscriptAnimationProps> = ({ lyrics
       }}
     >
       <div id="manuscript-container" style={{ position: 'absolute', inset: 0 }}></div>
-      <FloatingCover album={album} />
+      {album && <FloatingCover album={album} />}
     </div>
   );
 };
