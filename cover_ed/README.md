@@ -4,6 +4,8 @@ Desktop app to edit the tags of MP3 files: title, artist, album, year and
 cover. It is made with [Tauri](https://tauri.app/): React screens, and Rust for
 the files.
 
+![The songs of a folder as cards, each with its cover, title, artists and album, an Edit Metadata button and a play button; four songs are ticked, and the Bulk Edit button at the top says 4](docs/screenshots/main-view.png)
+
 ## Using it
 
 - **Select Directory** lists the MP3 files of a folder, not of its subfolders.
@@ -29,16 +31,43 @@ the files.
 These are the rules of [mp3-playlist-manager](../mp3-playlist-manager/) and
 [finish_album](../finish_album/), which tag whole albums from their playlist.
 
-## Development
+## Building it
 
-It needs [Rust](https://www.rust-lang.org/tools/install), and on Linux and
-Windows [a few system packages](https://tauri.app/start/prerequisites/).
+There is no download: you build the app on the kind of computer it will run on.
+You need [Node.js](https://nodejs.org/) with [pnpm](https://pnpm.io/installation),
+[Rust](https://www.rust-lang.org/tools/install), and your system's build tools.
+
+### On a Mac
+
+```
+xcode-select --install    # Apple's command line tools; Xcode itself isn't needed
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh    # Rust
+```
+
+Open a new terminal so that it finds Rust, then, in this folder:
 
 ```
 pnpm install
-pnpm tauri dev      # run it
-pnpm tauri build    # make the app and its installer
-pnpm test           # tests of the screens' logic
+pnpm tauri build --bundles app
+```
+
+The first build takes a few minutes. The app is then
+`src-tauri/target/release/bundle/macos/mp3-metadata-updater.app`: drag it to
+Applications. It is made for the chip of the Mac that built it, Apple or Intel.
+It isn't signed with an Apple developer account, so another Mac may refuse to
+open it.
+
+### On Windows and Linux
+
+Install [what Tauri needs on your system](https://tauri.app/start/prerequisites/),
+then run `pnpm install` and `pnpm tauri build`. The installers are in
+`src-tauri/target/release/bundle/`.
+
+## Development
+
+```
+pnpm tauri dev                # run it, reloading as you edit
+pnpm test                     # tests of the screens' logic
 cd src-tauri && cargo test    # tests of the tags
 ```
 
