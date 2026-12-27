@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { Track } from './types';
+import { LoadStatus, Track } from './types';
 
 interface TrackTileProps {
   track: Track;
   color: string;
   sequenceNumber: number | null;
   isActive: boolean;
+  loadStatus?: LoadStatus;
   /** The track a run of transitions starts from */
   isSource: boolean;
   /** Its menu of runs is open, so its button stays shown */
@@ -23,7 +24,7 @@ interface TrackTileProps {
  *
  * Displays a single track as a colored tile
  */
-function TrackTile({ track, color, sequenceNumber, isActive, isSource, tryOpen, progress, playingSegment, onClick, onHover, onTryClick }: TrackTileProps) {
+function TrackTile({ track, color, sequenceNumber, isActive, loadStatus, isSource, tryOpen, progress, playingSegment, onClick, onHover, onTryClick }: TrackTileProps) {
   const [isHovered, setIsHovered] = useState(false);
 
   const handleMouseEnter = () => {
@@ -52,19 +53,23 @@ function TrackTile({ track, color, sequenceNumber, isActive, isSource, tryOpen, 
 
   return (
     <div
-      className="track-tile"
-      aria-label={track.title}
+      className={`track-tile ${loadStatus ?? 'loading'}`}
       style={tileStyle}
-      onClick={() => onClick(track)}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
     >
       <button
+        className="tile-face"
+        aria-label={track.title + (loadStatus === 'failed' ? ' (could not be loaded)' : '')}
+        onClick={() => onClick(track)}
+        onFocus={() => onHover(track.title)}
+        onBlur={() => onHover(null)}
+      >
+        {loadStatus === 'failed' && '!'}
+      </button>
+      <button
         className={`try-button${isSource || tryOpen ? ' shown' : ''}`}
-        onClick={e => {
-          e.stopPropagation(); // not a click on the tile
-          onTryClick(e.currentTarget);
-        }}
+        onClick={e => onTryClick(e.currentTarget)}
         title="Try this track's ending into other tracks"
         aria-label={`Try transitions from ${track.title}`}
         aria-expanded={tryOpen}

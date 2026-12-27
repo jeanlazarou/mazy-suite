@@ -1,10 +1,10 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
-import { Album, DisplayedTrack, Track, Playlist, RawPlaylist } from './types';
+import { Album, DisplayedTrack, LoadStatus, Track, Playlist, RawPlaylist } from './types';
 import { loadAlbums, loadAlbum } from './api';
 import TrackGrid, { TryMode } from './TrackGrid';
 import TrackListPopup from './TrackListPopup';
 import SequencesPopup from './SequencesPopup';
-import { SavedSequence, listSequences } from './savedSequences';
+import { SavedSequence, isSequenceSaved } from './savedSequences';
 import SequencePlayer from './SequencePlayer';
 import PreviewDial, { MIN_PREVIEW, MAX_PREVIEW } from './PreviewDial';
 
@@ -36,6 +36,17 @@ function savedPreviewSeconds(): number {
   return 10;
 }
 
+/** The album the address asks for (#album=<name>), '' for none */
+function albumInAddress(): string {
+  try {
+    return decodeURIComponent(window.location.hash.match(/^#album=(.*)$/)?.[1] ?? '');
+  } catch {
+    return '';
+  }
+}
+
+const countTracks = (n: number) => `${n} track${n === 1 ? '' : 's'}`;
+
 /** A random order of the items (Fisher–Yates) */
 function shuffled<T>(items: T[]): T[] {
   const out = [...items];
@@ -51,6 +62,8 @@ function App() {
   const [gridOrder, setGridOrder] = useState<GridOrder>(savedGridOrder);
   const [albums, setAlbums] = useState<Album[] | null>(null);
   const [albumsError, setAlbumsError] = useState<string | null>(null);
+  /** Albums of albums.json that could not be read */
+  const [unreadAlbums, setUnreadAlbums] = useState<string[]>([]);
   const [albumName, setAlbumName] = useState('');
   const [playlist, setPlaylist] = useState<Playlist | null>(null);
   const [sequence, setSequence] = useState<string[]>([]);
@@ -58,6 +71,7 @@ function App() {
   const [hoveredTitle, setHoveredTitle] = useState<string | null>(null);
   const [playing, setPlaying] = useState<Playing | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [loadStatus, setLoadStatus] = useState<Record<string, LoadStatus>>({});
   const [playingUrl, setPlayingUrl] = useState<string | null>(null);
   const [playProgress, setPlayProgress] = useState(0);
   const [playingSegment, setPlayingSegment] = useState<'start' | 'end' | null>(null);
@@ -70,31 +84,35 @@ function App() {
   /** Name the sequence was last saved or loaded under */
   const [sequenceName, setSequenceName] = useState<string | null>(null);
 
-  const playerRef = useRef<SequencePlayer>(new SequencePlayer());
+  // useRef(new SequencePlayer()) would make one, with its AudioContext, at every render
+  const [player] = useState(() => new SequencePlayer());
+  /** Counts the albums opened, to tell when another one replaced it meanwhile */
+  const openId = useRef(0);
   const runId = useRef(0);
   /** The last shuffle: the sequence it made, and how many of its first tracks it kept */
   const lastShuffle = useRef<{ result: string; keep: number } | null>(null);
 
   useEffect(() => {
-    const player = playerRef.current;
     player.onProgress = (trackUrl, progress, segment) => {
       setPlayingUrl(trackUrl);
       setPlayProgress(progress);
       setPlayingSegment(segment);
     };
+    player.onStatus = (trackUrl, status) => setLoadStatus(all => ({ ...all, [trackUrl]: status }));
     return () => {
       player.onProgress = null;
+      player.onStatus = null;
     };
-  }, []);
+  }, [player]);
 
   useEffect(() => {
-    playerRef.current.previewSeconds = previewSeconds;
+    player.previewSeconds = previewSeconds;
     try {
       localStorage.setItem(PREVIEW_KEY, String(previewSeconds));
     } catch {
       // not remembered, still applied
     }
-  }, [previewSeconds]);
+  }, [player, previewSeconds]);
 
   useEffect(() => {
     try {
@@ -117,17 +135,22 @@ function App() {
   }, [playlist, sequence, gridOrder]);
 
   useEffect(() => {
+    let cancelled = false;
     loadAlbums()
-      .then(list => {
-        setAlbums(list);
+      .then(({ albums, unread }) => {
+        if (cancelled) return;
+        setAlbums(albums);
+        setUnreadAlbums(unread);
         // the album shown last is in the URL, so a reload keeps it
-        const name = decodeURIComponent(window.location.hash.replace(/^#album=/, ''));
-        if (list.some(a => a.name === name)) selectAlbum(name);
+        const name = albumInAddress();
+        if (albums.some(a => a.name === name)) openAlbum(name);
       })
       .catch(error => {
+        if (cancelled) return;
         console.error('Error loading albums:', error);
         setAlbumsError('Could not read albums.json — is the suite data linked? (scripts/link_data.sh)');
       });
+    return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -139,6 +162,20 @@ function App() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // The browser's Back and Forward go through the albums opened
+  const onAddressChange = useRef(() => {});
+  onAddressChange.current = () => {
+    const name = albumInAddress();
+    if (name === albumName) return;
+    if (mayLeaveSequence()) openAlbum(albums?.some(a => a.name === name) ? name : '');
+    else setAddress(albumName);
+  };
+  useEffect(() => {
+    const onHashChange = () => onAddressChange.current();
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
   /**
@@ -165,7 +202,7 @@ function App() {
    */
   const stopAll = () => {
     runId.current++;
-    playerRef.current.stop();
+    player.stop();
     setPlaying(null);
     setActiveIndex(-1);
     setAudition(null);
@@ -174,32 +211,55 @@ function App() {
   /** The run of transitions playing, if one is */
   const auditioning = playing === 'audition' ? audition : null;
 
-  /**
-   * Load an album from the suite's albums and pre-load its segments
-   */
-  const selectAlbum = async (name: string) => {
-    if (!name) return;
+  const setAddress = (name: string) => {
+    const { pathname, search } = window.location;
+    window.history.pushState(null, '', name ? `#album=${encodeURIComponent(name)}` : pathname + search);
+  };
 
-    const player = playerRef.current;
+  /** Asks before a sequence that isn't saved is lost (a single track isn't one yet) */
+  const mayLeaveSequence = () =>
+    sequence.length < 2 || isSequenceSaved(albumName, sequenceSources(sequence)) ||
+    window.confirm(`Leave this album? Its sequence (${sequence.length} tracks) is not saved.`);
+
+  /** Go to an album, or to the covers with '' */
+  const chooseAlbum = (name: string) => {
+    if (!mayLeaveSequence()) return;
+    setAddress(name);
+    openAlbum(name);
+  };
+
+  /**
+   * Load an album from the suite's albums, then pre-load its segments
+   */
+  const openAlbum = async (name: string) => {
+    const id = ++openId.current;
     stopAll();
     player.clearCache();
 
     setAlbumName(name);
+    setPlaylist(null);
+    setLoadStatus({});
     setSequence([]);
     setSequenceName(null);
-    window.history.replaceState(null, '', `#album=${encodeURIComponent(name)}`);
+    setHoveredTitle(null);
+    setShowTrackList(false);
+    setShowSequences(false);
+    setIsLoading(name !== '');
+    if (!name) return;
 
     try {
-      setIsLoading(true);
       const album = await loadAlbum(name);
+      if (id !== openId.current) return;
       setPlaylist(album);
-      await player.preloadTracks(album.tracks.map(t => t.url));
-    } catch (error) {
-      console.error('Error loading album:', error);
-      alert('Failed to load album. Check console for details.');
-      setPlaylist(null);
-    } finally {
       setIsLoading(false);
+      await player.preloadTracks(album.tracks);
+    } catch (error) {
+      if (id !== openId.current) return;
+      console.error('Error loading album:', error);
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      setAlbumName('');
+      setIsLoading(false);
+      alert('Failed to load album. Check console for details.');
     }
   };
 
@@ -239,7 +299,6 @@ function App() {
     const newSequence = [...sequence, track.url];
     setSequence(newSequence);
 
-    const player = playerRef.current;
     await run('build', () =>
       newSequence.length === 1
         ? player.playEnding(track.url) // first track: its ending only
@@ -254,7 +313,7 @@ function App() {
     if (sequence.length === 0) return;
 
     setActiveIndex(0);
-    await run('replay', () => playerRef.current.playSequence(sequence, setActiveIndex));
+    await run('replay', () => player.playSequence(sequence, setActiveIndex));
   };
 
   /**
@@ -263,7 +322,7 @@ function App() {
   const handlePlayTransition = async (to: number) => {
     stopAll();
     setTransitionTo(to);
-    await run('transition', () => playerRef.current.playTransition(sequence[to - 1], sequence[to]));
+    await run('transition', () => player.playTransition(sequence[to - 1], sequence[to]));
   };
 
   /**
@@ -279,7 +338,7 @@ function App() {
     stopAll();
     setAudition({ source, candidates, index: 0 });
     await run('audition', () =>
-      playerRef.current.playTransitionsFrom(source, candidates, index =>
+      player.playTransitionsFrom(source, candidates, index =>
         setAudition(a => a && { ...a, index })
       )
     );
@@ -338,9 +397,7 @@ function App() {
   const handleLoadSaved = (saved: SavedSequence) => {
     if (!playlist) return;
 
-    const current = sequenceSources(sequence).join('\n');
-    const isSaved = listSequences(albumName).some(s => s.tracks.join('\n') === current);
-    if (sequence.length > 0 && !isSaved &&
+    if (sequence.length > 0 && !isSequenceSaved(albumName, sequenceSources(sequence)) &&
         !window.confirm(`Replace the current sequence (${sequence.length} tracks)? It is not saved.`)) {
       return;
     }
@@ -408,6 +465,10 @@ function App() {
     : shuffleKept < sequence.length ? `Another random order after track ${shuffleKept}`
     : `Keep your ${shuffleKept} tracks and add the others in a random order`;
 
+  const loadingCount = (playlist?.tracks ?? [])
+    .filter(t => (loadStatus[t.url] ?? 'loading') === 'loading').length;
+  const failedTracks = (playlist?.tracks ?? []).filter(t => loadStatus[t.url] === 'failed');
+
   const titleOf = (url: string) => playlist?.tracks.find(t => t.url === url)?.title ?? url;
 
   return (
@@ -416,12 +477,17 @@ function App() {
         <h1>Sequence Builder</h1>
         <div className="controls">
           <PreviewDial seconds={previewSeconds} onChange={setPreviewSeconds} />
+          {albumName && (
+            <button onClick={() => chooseAlbum('')} title="Back to the covers of all albums">
+              Albums
+            </button>
+          )}
           {albums && albums.length > 0 && (
             <select
               className="album-select"
+              aria-label="Album"
               value={albumName}
-              onChange={e => selectAlbum(e.target.value)}
-              disabled={isLoading}
+              onChange={e => chooseAlbum(e.target.value)}
             >
               <option value="" disabled>Choose an album…</option>
               {albums.map(a => (
@@ -472,7 +538,7 @@ function App() {
                 Export
               </button>
               <span className="sequence-count">
-                Sequence: {sequence.length} track{sequence.length === 1 ? '' : 's'}
+                Sequence: {countTracks(sequence.length)}
               </span>
             </>
           )}
@@ -481,14 +547,30 @@ function App() {
 
       <main className="main">
         {isLoading && (
-          <div className="loading">Loading tracks...</div>
+          <div className="loading">Loading album...</div>
         )}
 
-        {playlist && !isLoading && (
+        {playlist && playlist.tracks.length === 0 && (
+          <div className="welcome"><p>This album has no tracks yet</p></div>
+        )}
+        {loadingCount > 0 && (
+          <p className="notice" role="status">
+            Loading tracks: {playlist!.tracks.length - loadingCount} of {playlist!.tracks.length}
+          </p>
+        )}
+        {failedTracks.length > 0 && (
+          <p className="notice" role="alert">
+            Could not load {failedTracks.map(t => t.title).join(', ')}
+            <button onClick={() => player.preloadTracks(failedTracks)}>Try again</button>
+          </p>
+        )}
+
+        {playlist && (
           <TrackGrid
             items={displayed}
             total={playlist.tracks.length}
             sequence={sequence}
+            loadStatus={loadStatus}
             activeUrl={auditioning
               ? auditioning.candidates[auditioning.index]
               : activeIndex >= 0 ? sequence[activeIndex] : null}
@@ -505,6 +587,11 @@ function App() {
           />
         )}
 
+        {!playlist && !isLoading && unreadAlbums.length > 0 && (
+          <p className="notice" role="alert">
+            Could not read {unreadAlbums.join(', ')}. Reload the page to try again.
+          </p>
+        )}
         {!playlist && !isLoading && (
           albums && albums.length > 0 ? (
             <div className="album-grid">
@@ -512,12 +599,12 @@ function App() {
                 <button
                   key={a.name}
                   className="album-card"
-                  onClick={() => selectAlbum(a.name)}
+                  onClick={() => chooseAlbum(a.name)}
                   style={a.color ? { borderColor: a.color } : undefined}
                 >
                   <img src={a.cover} alt="" loading="lazy" />
                   <span className="album-title">{a.title}</span>
-                  <span className="album-count">{a.trackCount} tracks</span>
+                  <span className="album-count">{countTracks(a.trackCount)}</span>
                 </button>
               ))}
             </div>
@@ -561,7 +648,7 @@ function App() {
           <span className="run-count">
             {auditioning.index + 1} / {auditioning.candidates.length}
           </span>
-          <button onClick={() => playerRef.current.skip()} title="Next candidate">
+          <button onClick={() => player.skip()} title="Next candidate">
             Skip ⏭
           </button>
           <span className="run-hint">Click a tile to pick it · Esc stops</span>

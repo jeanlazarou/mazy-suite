@@ -3,17 +3,21 @@
  *
  * Loads audio files, extracts first/last segments of the longest preview
  * length, and plays them using HTML5 Audio elements for reliable playback
- * control. Caches decoded AudioBuffers for fast repeated access; a segment is
+ * control. Caches the segments' AudioBuffers for fast repeated access; a segment is
  * trimmed to the current preview length only when played, so changing the
  * length needs no reloading.
  */
 
-import { AudioSegments } from './types';
+import { AudioSegments, LoadStatus } from './types';
 import { MAX_PREVIEW } from './PreviewDial';
+import { fetchPatiently } from './fetching';
 
 class AudioSegmentLoader {
   private audioContext: AudioContext;
-  private cache: Map<string, AudioSegments>;
+  /** The segments of each track, loaded or on their way */
+  private loads: Map<string, Promise<AudioSegments>>;
+  /** Cancels the loads of the album being left */
+  private leaving: AbortController;
   private currentAudio: HTMLAudioElement | null;
   private currentBlobUrl: string | null;
   /** Settles the promise of the segment playing, when it is stopped early */
@@ -26,56 +30,68 @@ class AudioSegmentLoader {
    */
   onProgress: ((trackUrl: string | null, progress: number, segment: 'start' | 'end' | null) => void) | null;
 
+  /** Called when a track starts loading, is ready, or could not be loaded */
+  onStatus: ((trackUrl: string, status: LoadStatus) => void) | null;
+
+  /** Volume of each track, 0 to 1 (1 when not given) */
+  volumes: Map<string, number>;
+
   /** How much of a segment is played, in seconds (at most MAX_PREVIEW) */
   previewSeconds: number;
 
   constructor() {
     this.audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
-    this.cache = new Map();
+    this.loads = new Map();
+    this.leaving = new AbortController();
+    this.volumes = new Map();
     this.previewSeconds = 10;
     this.currentAudio = null;
     this.currentBlobUrl = null;
     this.currentResolve = null;
     this.onProgress = null;
+    this.onStatus = null;
   }
 
   /**
-   * Load first and last segments of an audio file
+   * Load first and last segments of an audio file, once: asking again while it
+   * loads waits for the same load. A load that failed is tried again.
    * @param url - Audio file URL
    * @returns Promise resolving to start and end segments
    */
-  async loadSegments(url: string): Promise<AudioSegments> {
-    // Check cache first
-    if (this.cache.has(url)) {
-      return this.cache.get(url)!;
-    }
+  loadSegments(url: string): Promise<AudioSegments> {
+    const known = this.loads.get(url);
+    if (known) return known;
 
-    try {
-      // Fetch the entire file (simplified approach for reliable decoding)
-      const response = await fetch(url);
-      if (!response.ok) {
-        throw new Error(`Failed to fetch ${url}: ${response.statusText}`);
+    const { signal } = this.leaving;
+    const load = this.fetchSegments(url, signal);
+    this.loads.set(url, load);
+    this.onStatus?.(url, 'loading');
+
+    load.then(
+      () => {
+        if (!signal.aborted) this.onStatus?.(url, 'ready');
+      },
+      error => {
+        if (signal.aborted) return;
+        console.error(`Error loading segments for ${url}:`, error);
+        this.loads.delete(url);
+        this.onStatus?.(url, 'failed');
       }
+    );
 
-      const arrayBuffer = await response.arrayBuffer();
-      const audioBuffer = await this.audioContext.decodeAudioData(arrayBuffer);
+    return load;
+  }
 
-      // Extract the first MAX_PREVIEW seconds
-      const startDuration = Math.min(MAX_PREVIEW, audioBuffer.duration);
-      const startBuffer = this.extractSegment(audioBuffer, 0, startDuration);
+  private async fetchSegments(url: string, signal: AbortSignal): Promise<AudioSegments> {
+    // Fetch the entire file (simplified approach for reliable decoding)
+    const response = await fetchPatiently(url, signal);
+    const arrayBuffer = await response.arrayBuffer();
+    const audioBuffer = await this.audioContext.decodeAudioData(arrayBuffer);
 
-      // Extract the last MAX_PREVIEW seconds
-      const endStart = Math.max(0, audioBuffer.duration - MAX_PREVIEW);
-      const endBuffer = this.extractSegment(audioBuffer, endStart, audioBuffer.duration);
-
-      const segments: AudioSegments = { start: startBuffer, end: endBuffer };
-      this.cache.set(url, segments);
-
-      return segments;
-    } catch (error) {
-      console.error(`Error loading segments for ${url}:`, error);
-      throw error;
-    }
+    return {
+      start: this.extractSegment(audioBuffer, 0, Math.min(MAX_PREVIEW, audioBuffer.duration)),
+      end: this.extractSegment(audioBuffer, Math.max(0, audioBuffer.duration - MAX_PREVIEW), audioBuffer.duration)
+    };
   }
 
   /**
@@ -199,6 +215,7 @@ class AudioSegmentLoader {
 
       // Create Audio element
       const audio = new Audio(blobUrl);
+      audio.volume = this.volumes.get(trackUrl ?? '') ?? 1;
 
       const cleanup = () => {
         if (this.currentResolve === resolve) this.currentResolve = null;
@@ -268,23 +285,18 @@ class AudioSegmentLoader {
     resolve?.();
   }
 
-  /**
-   * Clear the cache
-   */
-  clearCache(): void {
-    this.cache.clear();
+  /** Aborted once the album being shown is left */
+  get signal(): AbortSignal {
+    return this.leaving.signal;
   }
 
   /**
-   * Get total duration of an audio file
-   * @param url - Audio file URL
-   * @returns Duration in seconds (approximate from segments)
+   * Forget all segments, and give up on those still loading
    */
-  async getDuration(url: string): Promise<number> {
-    const segments = await this.loadSegments(url);
-    // This is approximate since we only have segments
-    // For accurate duration, we'd need to parse the file header
-    return segments.start.duration + segments.end.duration;
+  clearCache(): void {
+    this.leaving.abort();
+    this.leaving = new AbortController();
+    this.loads = new Map();
   }
 }
 

@@ -5,16 +5,25 @@
  */
 
 import AudioSegmentLoader from './AudioSegmentLoader';
+import { mapLimit } from './fetching';
+import { AudioSegments, LoadStatus, Track } from './types';
+
+/** Songs loaded at once: each is decoded whole, some 90 MB for four minutes */
+const LOADS_AT_ONCE = 3;
+
+/** An album file's volume (0 to 100, a number or a string) as the player applies it */
+export function trackVolume(volume?: number | string): number {
+  const v = Number(volume ?? 100);
+  return Number.isFinite(v) ? Math.min(1, Math.max(0, v / 100)) : 1;
+}
 
 class SequencePlayer {
   private loader: AudioSegmentLoader;
-  private isPlayingFlag: boolean;
   private currentSessionId: number;
   private skipCount: number;
 
   constructor() {
     this.loader = new AudioSegmentLoader();
-    this.isPlayingFlag = false;
     this.currentSessionId = 0;
     this.skipCount = 0;
   }
@@ -29,6 +38,11 @@ class SequencePlayer {
     this.loader.onProgress = callback;
   }
 
+  /** Register a listener for the loading of each track */
+  set onStatus(callback: ((trackUrl: string, status: LoadStatus) => void) | null) {
+    this.loader.onStatus = callback;
+  }
+
   /**
    * How many seconds of an ending or a beginning are played. Takes effect
    * from the next segment played; the segments are not reloaded.
@@ -37,110 +51,67 @@ class SequencePlayer {
     this.loader.previewSeconds = seconds;
   }
 
+  /** The segments, or null when they can't be loaded (reported by onStatus) */
+  private load(url: string): Promise<AudioSegments | null> {
+    return this.loader.loadSegments(url).catch(() => null);
+  }
+
   /**
    * Play the ending of a track
    * @param url - Track URL
    */
   async playEnding(url: string): Promise<void> {
     const sessionId = ++this.currentSessionId;
-    const segments = await this.loader.loadSegments(url);
+    const segments = await this.load(url);
 
-    if (sessionId !== this.currentSessionId) return; // Cancelled
+    if (!segments || sessionId !== this.currentSessionId) return;
 
-    this.isPlayingFlag = true;
     await this.loader.play(segments.end, url, 'end');
-
-    if (sessionId !== this.currentSessionId) return; // Cancelled
-
-    this.isPlayingFlag = false;
   }
 
   /**
-   * Play the beginning of a track
-   * @param url - Track URL
-   */
-  async playBeginning(url: string): Promise<void> {
-    const sessionId = ++this.currentSessionId;
-    const segments = await this.loader.loadSegments(url);
-
-    if (sessionId !== this.currentSessionId) return; // Cancelled
-
-    this.isPlayingFlag = true;
-    await this.loader.play(segments.start, url, 'start');
-
-    if (sessionId !== this.currentSessionId) return; // Cancelled
-
-    this.isPlayingFlag = false;
-  }
-
-  /**
-   * Play a transition: end of track A -> beginning of track B
+   * Play a transition: end of track A -> beginning of track B. When one of
+   * them can't be loaded, only the other is heard.
    * @param urlA - First track URL
    * @param urlB - Second track URL
    */
   async playTransition(urlA: string, urlB: string): Promise<void> {
     const sessionId = ++this.currentSessionId;
 
-    const [segmentsA, segmentsB] = await Promise.all([
-      this.loader.loadSegments(urlA),
-      this.loader.loadSegments(urlB)
-    ]);
-
+    const [segmentsA, segmentsB] = await Promise.all([this.load(urlA), this.load(urlB)]);
     if (sessionId !== this.currentSessionId) return; // Cancelled
 
-    this.isPlayingFlag = true;
-    await this.loader.play(segmentsA.end, urlA, 'end');
-
+    if (segmentsA) await this.loader.play(segmentsA.end, urlA, 'end');
     if (sessionId !== this.currentSessionId) return; // Cancelled
 
-    await this.loader.play(segmentsB.start, urlB, 'start');
-
-    if (sessionId !== this.currentSessionId) return; // Cancelled
-
-    this.isPlayingFlag = false;
+    if (segmentsB) await this.loader.play(segmentsB.start, urlB, 'start');
   }
 
   /**
-   * Play a full sequence with transitions
+   * Play a full sequence with transitions, passing over the tracks that
+   * can't be loaded
    * @param urls - Array of track URLs
    * @param onTrackChange - Callback invoked when track changes (index) => void
    */
   async playSequence(urls: string[], onTrackChange: (index: number) => void): Promise<void> {
-    if (urls.length === 0) return;
-
     const sessionId = ++this.currentSessionId;
-    this.isPlayingFlag = true;
 
-    // Play first track's ending
-    onTrackChange(0);
-    const segments0 = await this.loader.loadSegments(urls[0]);
-    if (sessionId !== this.currentSessionId) {
-      onTrackChange(-1);
-      return;
-    }
-    await this.loader.play(segments0.end, urls[0], 'end');
-
-    // Play transitions for remaining tracks
-    for (let i = 1; i < urls.length; i++) {
-      if (sessionId !== this.currentSessionId) break;
-
+    for (let i = 0; i < urls.length; i++) {
       onTrackChange(i);
-      const segments = await this.loader.loadSegments(urls[i]);
-      if (sessionId !== this.currentSessionId) break;
+      const segments = await this.load(urls[i]);
+      if (sessionId !== this.currentSessionId) return; // Cancelled
+      if (!segments) continue;
 
-      await this.loader.play(segments.start, urls[i], 'start');
-      if (sessionId !== this.currentSessionId) break;
-
-      if (i < urls.length - 1) {
-        // Play ending of current track before next
+      // the first track has no beginning to hear, the last no ending
+      if (i > 0) {
+        await this.loader.play(segments.start, urls[i], 'start');
+        if (sessionId !== this.currentSessionId) return; // Cancelled
+      }
+      if (i === 0 || i < urls.length - 1) {
         await this.loader.play(segments.end, urls[i], 'end');
+        if (sessionId !== this.currentSessionId) return; // Cancelled
       }
     }
-
-    if (sessionId === this.currentSessionId) {
-      this.isPlayingFlag = false;
-    }
-    onTrackChange(-1); // Signal completion
   }
 
   /**
@@ -156,9 +127,9 @@ class SequencePlayer {
     onCandidate: (index: number) => void
   ): Promise<void> {
     const sessionId = ++this.currentSessionId;
-    this.isPlayingFlag = true;
 
-    const from = await this.loader.loadSegments(source);
+    const from = await this.load(source);
+    if (!from) return;
 
     for (let i = 0; i < candidates.length; i++) {
       if (sessionId !== this.currentSessionId) return;
@@ -166,23 +137,15 @@ class SequencePlayer {
       onCandidate(i);
       const skipAt = this.skipCount;
 
-      let to;
-      try {
-        to = await this.loader.loadSegments(candidates[i]);
-      } catch {
-        continue; // already logged by the loader; try the next one
-      }
+      const to = await this.load(candidates[i]);
       if (sessionId !== this.currentSessionId) return;
+      if (!to || this.skipCount !== skipAt) continue;
 
       await this.loader.play(from.end, source, 'end');
       if (sessionId !== this.currentSessionId) return;
       if (this.skipCount !== skipAt) continue; // skipped during the ending
 
       await this.loader.play(to.start, candidates[i], 'start');
-    }
-
-    if (sessionId === this.currentSessionId) {
-      this.isPlayingFlag = false;
     }
   }
 
@@ -196,13 +159,15 @@ class SequencePlayer {
   }
 
   /**
-   * Pre-load all segments for a list of tracks
-   * @param urls - Track URLs to pre-load
+   * Pre-load the segments of tracks, a few at a time. One that fails doesn't
+   * keep the others from being tested.
    */
-  async preloadTracks(urls: string[]): Promise<void> {
-    // A track that fails to load (already logged by the loader) must not
-    // keep the rest of the album from being tested
-    await Promise.allSettled(urls.map(url => this.loader.loadSegments(url)));
+  async preloadTracks(tracks: Track[]): Promise<void> {
+    const { signal } = this.loader;
+    tracks.forEach(t => this.loader.volumes.set(t.url, trackVolume(t.volume)));
+    await mapLimit(tracks, LOADS_AT_ONCE, async ({ url }) => {
+      if (!signal.aborted) await this.load(url);
+    });
   }
 
   /**
@@ -210,15 +175,7 @@ class SequencePlayer {
    */
   stop(): void {
     this.currentSessionId++; // Invalidate all running sessions
-    this.isPlayingFlag = false;
     this.loader.stopCurrentSource();
-  }
-
-  /**
-   * Check if currently playing
-   */
-  get isPlaying(): boolean {
-    return this.isPlayingFlag;
   }
 
   /**

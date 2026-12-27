@@ -12,7 +12,8 @@ export interface Track {
   rating?: number;
   enabled?: boolean;
   duration?: number;
-  volume?: string;
+  /** 0 to 100; the album files hold numbers and strings */
+  volume?: number | string;
   creationDate?: string;
 }
 
@@ -51,4 +52,5 @@ export interface AudioSegments {
   end: AudioBuffer;
 }
 
-export type PlaybackState = 'idle' | 'playing' | 'stopped';
+/** Where a track's audio is; none until its loading starts */
+export type LoadStatus = 'loading' | 'ready' | 'failed';

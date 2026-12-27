@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { SavedSequence, listSequences, saveSequence, deleteSequence } from './savedSequences';
+import { useEscape } from './useEscape';
+import { SavedSequence, freeName, listSequences, saveSequence, deleteSequence } from './savedSequences';
 
 interface SequencesPopupProps {
   album: string;
@@ -24,8 +25,10 @@ const formatDate = (iso: string) =>
  */
 function SequencesPopup({ album, albumTitle, current, currentName, onSaved, onLoad, onClose }: SequencesPopupProps) {
   const [list, setList] = useState(() => listSequences(album));
-  const [name, setName] = useState(currentName ?? `Sequence ${list.length + 1}`);
+  const [name, setName] = useState(currentName ?? freeName(list));
   const [message, setMessage] = useState<string | null>(null);
+
+  useEscape(onClose);
 
   const trimmed = name.trim();
   const exists = list.some(s => s.name === trimmed);
@@ -43,22 +46,14 @@ function SequencesPopup({ album, albumTitle, current, currentName, onSaved, onLo
   };
 
   const handleDelete = (saved: SavedSequence) => {
+    if (!window.confirm(`Delete "${saved.name}" (${saved.tracks.length} tracks)?`)) return;
     deleteSequence(album, saved.name);
     setList(listSequences(album));
     setMessage(null);
   };
 
   return (
-    <div
-      className="track-list-overlay"
-      onClick={onClose}
-      onKeyDown={e => {
-        if (e.key === 'Escape') {
-          e.stopPropagation(); // closes the popup, does not stop the music
-          onClose();
-        }
-      }}
-    >
+    <div className="track-list-overlay" onClick={onClose}>
       <div className="track-list-popup" onClick={event => event.stopPropagation()}>
         <div className="track-list-header">
           <h2>Sequences</h2>

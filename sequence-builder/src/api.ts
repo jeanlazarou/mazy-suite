@@ -8,6 +8,7 @@
  * albums.json answers.
  */
 
+import { fetchPatiently, mapLimit } from './fetching';
 import { Album, Playlist, RawPlaylist } from './types';
 
 interface AlbumEntry {
@@ -20,8 +21,7 @@ let rootPromise: Promise<string> | null = null;
 
 async function answersJson(url: string): Promise<boolean> {
   try {
-    const response = await fetch(url);
-    if (!response.ok) return false;
+    const response = await fetchPatiently(url);
     // a dev server answers a missing file with the app's index.html
     return !/^\s*</.test(await response.text());
   } catch {
@@ -57,34 +57,33 @@ function audioUrl(url: string): string {
 }
 
 async function fetchJson<T>(url: string): Promise<T> {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`${url}: ${response.status}`);
-  return response.json();
+  return (await fetchPatiently(url)).json();
 }
 
-export async function loadAlbums(): Promise<Album[]> {
+/** The suite's albums, and the names of those that could not be read */
+export async function loadAlbums(): Promise<{ albums: Album[]; unread: string[] }> {
   const root = await dataRoot();
   const entries = await fetchJson<AlbumEntry[]>(`${root}/data/albums.json`);
 
-  const albums = await Promise.all(
-    entries.map(async ({ name, image, color }): Promise<Album | null> => {
-      try {
-        const raw = await fetchJson<RawPlaylist>(`${root}/data/${encodeURIComponent(name)}.json`);
-        return {
-          name,
-          title: raw.title,
-          trackCount: raw.playlist.length,
-          cover: `${root}/data/${encodeURIComponent(name)}.${image ?? 'jpg'}`,
-          color
-        };
-      } catch (error) {
-        console.warn(`Skipping album ${name}:`, error);
-        return null;
-      }
-    })
-  );
+  const unread: string[] = [];
+  const albums = await mapLimit(entries, 6, async ({ name, image, color }): Promise<Album | null> => {
+    try {
+      const raw = await fetchJson<RawPlaylist>(`${root}/data/${encodeURIComponent(name)}.json`);
+      return {
+        name,
+        title: raw.title,
+        trackCount: raw.playlist.length,
+        cover: `${root}/data/${encodeURIComponent(name)}.${image ?? 'jpg'}`,
+        color
+      };
+    } catch (error) {
+      console.warn(`Skipping album ${name}:`, error);
+      unread.push(name);
+      return null;
+    }
+  });
 
-  return albums.filter((a): a is Album => a !== null);
+  return { albums: albums.filter((a): a is Album => a !== null), unread };
 }
 
 export async function loadAlbum(name: string): Promise<Playlist> {

@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useState } from 'react';
-import { DisplayedTrack, Track } from './types';
+import { DisplayedTrack, LoadStatus, Track } from './types';
+import { useEscape } from './useEscape';
 import TrackTile from './TrackTile';
 import { trackColor } from './trackColor';
 
@@ -12,6 +13,8 @@ interface TrackGridProps {
   /** Number of tracks in the album (for the colors) */
   total: number;
   sequence: string[];
+  /** Where each track's audio is, by url */
+  loadStatus: Record<string, LoadStatus>;
   /** URL of the highlighted track: the one playing in the replay, or the candidate being tried */
   activeUrl: string | null;
   /** URL of the track a run of transitions starts from */
@@ -40,7 +43,7 @@ interface TrackGridProps {
  * Displays all tracks in a responsive grid, in the order given
  */
 function TrackGrid({
-  items, total, sequence, activeUrl, sourceUrl, inSequenceOrder, litArrow,
+  items, total, sequence, loadStatus, activeUrl, sourceUrl, inSequenceOrder, litArrow,
   playingUrl, playProgress, playingSegment, onTrackClick, onTrackHover, onPlayTransition, onTryFrom
 }: TrackGridProps) {
   // The open menu of runs: its track, and whether it opens leftwards (a
@@ -52,16 +55,11 @@ function TrackGrid({
     const onPointerDown = (e: PointerEvent) => {
       if (!(e.target as Element).closest('.try-menu, .try-button')) setMenu(null);
     };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMenu(null);
-    };
     document.addEventListener('pointerdown', onPointerDown);
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown);
-      window.removeEventListener('keydown', onKeyDown);
-    };
+    return () => document.removeEventListener('pointerdown', onPointerDown);
   }, [menu]);
+
+  useEscape(() => setMenu(null), menu !== null);
 
   const toggleMenu = (url: string, button: HTMLButtonElement) => {
     const { left } = button.getBoundingClientRect();
@@ -114,6 +112,7 @@ function TrackGrid({
                 color={trackColor(index, total)}
                 sequenceNumber={sequenceNumber}
                 isActive={isActive}
+                loadStatus={loadStatus[track.url]}
                 isSource={sourceUrl === track.url}
                 tryOpen={menu?.url === track.url}
                 progress={playingUrl === track.url ? playProgress : null}

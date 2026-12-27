@@ -1,5 +1,6 @@
 import { DisplayedTrack, Track } from './types';
 import { trackColor } from './trackColor';
+import { useEscape } from './useEscape';
 
 interface TrackListPopupProps {
   /** The tracks in display order */
@@ -19,6 +20,8 @@ interface TrackListPopupProps {
  * clicking the tile itself.
  */
 function TrackListPopup({ items, total, sequence, onTrackClick, onClose }: TrackListPopupProps) {
+  useEscape(onClose);
+
   const getSequenceNumber = (trackUrl: string): number | null => {
     const index = sequence.findIndex(url => url === trackUrl);
     return index >= 0 ? index + 1 : null;
@@ -36,19 +39,17 @@ function TrackListPopup({ items, total, sequence, onTrackClick, onClose }: Track
             const sequenceNumber = getSequenceNumber(track.url);
 
             return (
-              <li
-                key={track.url}
-                className="track-list-item"
-                onClick={() => onTrackClick(track)}
-              >
-                <span
-                  className="track-swatch"
-                  style={{ backgroundColor: trackColor(index, total) }}
-                />
-                <span className="track-list-title">{track.title}</span>
-                {sequenceNumber !== null && (
-                  <span className="track-list-number">{sequenceNumber}</span>
-                )}
+              <li key={track.url}>
+                <button className="track-list-item" onClick={() => onTrackClick(track)}>
+                  <span
+                    className="track-swatch"
+                    style={{ backgroundColor: trackColor(index, total) }}
+                  />
+                  <span className="track-list-title">{track.title}</span>
+                  {sequenceNumber !== null && (
+                    <span className="track-list-number">{sequenceNumber}</span>
+                  )}
+                </button>
               </li>
             );
           })}

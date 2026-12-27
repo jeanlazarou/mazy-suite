@@ -301,6 +301,47 @@ button:disabled {
   overflow: hidden;
 }
 
+/* The whole tile is a button, under its number and its own button */
+.tile-face,
+.tile-face:hover:not(:disabled) {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border-radius: inherit;
+  background: none;
+  transform: none;
+  font-size: 2rem;
+  font-weight: 700;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+
+.tile-face:focus-visible {
+  outline: 3px solid white;
+  outline-offset: -6px;
+}
+
+.track-tile.loading,
+.track-tile.failed {
+  opacity: 0.45;
+}
+
+.sequence-number,
+.progress-track {
+  pointer-events: none;
+}
+
+/* Lines above the tiles: loading, what could not be read */
+.notice {
+  padding: 0 1rem 0.5rem;
+  opacity: 0.9;
+}
+
+.notice button {
+  margin-left: 0.75rem;
+  padding: 0.3rem 0.8rem;
+  font-size: 0.9rem;
+}
+
 .progress-track {
   position: absolute;
   bottom: 0;
@@ -473,6 +514,14 @@ button:disabled {
   padding: 0.5rem;
 }
 
+.track-list button.track-list-item {
+  width: 100%;
+  background: none;
+  text-align: left;
+  font-weight: 400;
+  transform: none;
+}
+
 .track-list-item {
   display: flex;
   align-items: center;
@@ -483,7 +532,7 @@ button:disabled {
   transition: background 0.15s ease;
 }
 
-.track-list-item:hover {
+.track-list .track-list-item:hover {
   background: rgba(255, 255, 255, 0.15);
 }
 

@@ -14,6 +14,7 @@ pnpm start          # Dev server (Vite, port 3000)
 pnpm dev            # Same as pnpm start
 pnpm build          # Production build
 pnpm preview        # Preview production build
+pnpm test           # Tests (vitest)
 ```
 
 This is a Vite + React + TypeScript project. Vite provides instant HMR and fast builds.
@@ -44,7 +45,10 @@ When curating playlists, DJs and music enthusiasts need to test how tracks trans
 - **savedSequences.ts** / **SequencesPopup.tsx** — Sequences saved by name in localStorage, per album, and the popup to save/load/delete them
 - **PreviewDial.tsx** — Preview length control, an analog 15-second timer face (also defines MIN/MAX_PREVIEW)
 - **SequencePlayer.ts** — Audio playback engine, manages segment loading and playback
-- **AudioSegmentLoader.ts** — Loads specific time ranges using HTTP Range requests
+- **AudioSegmentLoader.ts** — Loads each song whole, keeps its first and last 15 s, plays them
+- **fetching.ts** — `fetchPatiently` (asks a busy server again after a pause) and `mapLimit`
+- **useEscape.ts** — Esc for popups and menus, without also stopping the music
+- **wheel.ts** — Wheel and trackpad moves to dial steps
 - **App.css** — Styling with gradient background and responsive grid
 
 ## Technical Details
@@ -58,7 +62,7 @@ When curating playlists, DJs and music enthusiasts need to test how tracks trans
 3. **Extract segments**: Slice AudioBuffer to get first/last `MAX_PREVIEW` (15) seconds
    - Start segment: samples 0 to (sampleRate × 15)
    - End segment: samples (totalSamples - sampleRate × 15) to totalSamples
-4. **Cache**: Store decoded segment AudioBuffers in Map<url, {start, end}>
+4. **Cache**: the promise of each track's segments in Map<url, …>, so a track asked twice loads once; one that failed is dropped, to be tried again
 5. **Trim at play time**: `play()` takes the first `previewSeconds` of a start
    segment, the last `previewSeconds` of an end segment — so changing the
    preview length is instant and never reloads anything
@@ -67,7 +71,7 @@ When curating playlists, DJs and music enthusiasts need to test how tracks trans
 
 1. **Convert to WAV Blob**: AudioBuffer → WAV format (PCM 16-bit)
 2. **Create Blob URL**: `URL.createObjectURL(wavBlob)`
-3. **HTML5 Audio element**: `new Audio(blobUrl)` for reliable playback control
+3. **HTML5 Audio element**: `new Audio(blobUrl)` for reliable playback control, at the track's `volume / 100` as in the player
 4. **Cleanup**: Revoke Blob URL after playback or when stopped
 
 This approach enables:
@@ -94,7 +98,10 @@ site laid out `/music/{player,sequence,data,files}` the data is at `../data`
 but the audio is not at `../music/files`. `public/data` and
 `public/music/files` are symlinks made by `../scripts/link_data.sh demo|library sequence-builder`.
 
-The open album is kept in the URL (`#album=<name>`) so a reload reopens it.
+The open album is kept in the URL (`#album=<name>`) so a reload reopens it, and
+each album opened is a history entry: Back goes to the previous one or the
+covers. `chooseAlbum` (a user's choice) asks before an unsaved sequence of two
+tracks or more is lost; `openAlbum` does the work.
 
 ### Saved sequence format
 
@@ -151,6 +158,7 @@ disabled).
 **Build Mode** (default):
 - Click tile → plays its ending (the preview length, 10 s by default), adds to sequence
 - Click next tile → plays previous end + new beginning (transition test)
+- Clicks on other tiles while something plays are ignored, on purpose (decided 2026-12-27)
 - Clicking the last tile of the sequence undoes it, even while playing
 - Tiles show sequence numbers (1, 2, 3...)
 - **Shuffle** keeps the sequence as ordered and appends the tracks not in it,
@@ -164,6 +172,7 @@ disabled).
 **Replay Mode**:
 - Click "Replay" → plays full sequence with transitions
 - Currently playing tile highlights
+- A track that can't be loaded is passed over
 - Track title displays at bottom
 - Auto-advances through sequence
 
@@ -190,7 +199,8 @@ sequence first if needed), nothing replays; clicking the source only stops.
 The dial in the header sets how much of an ending/beginning is played, whole
 seconds from 5 to 15. It is a 15-second timer face (one turn = 15 s, 12
 o'clock = 0/15) with the length as a wedge and the value in the hub: drag the
-hand or click the face, scroll over it, or arrow keys / Home / End
+hand or click the face, scroll over it (a mouse notch is one step, a trackpad's
+small moves add up, sideways ones don't count), or arrow keys / Home / End
 (`role="slider"`). Dragging into the unreachable 0–5 zone snaps to the nearer
 end, so moving past 12 o'clock stays at 15. The value is remembered in
 localStorage (`sequence-builder:preview-seconds`); it applies from the next
@@ -210,7 +220,7 @@ Formula: `hsl(${(index * 360 / totalTracks) % 360}, 70%, 60%)`
 - **Sequences** (popup): save the sequence under a name, load or delete saved
   ones. Kept in this browser, localStorage `sequence-builder:sequences:<album>`,
   by `sourceUrl`. Loading asks first only if the current sequence is not one of
-  the saved ones; tracks no longer in the album are left out with a message.
+  the saved ones; deleting always asks; tracks no longer in the album are left out with a message.
 - **Export**: downloads the sequence as an album-shaped JSON (see above),
   titled and named after the sequence's name once it has one.
 
@@ -224,12 +234,14 @@ Formula: `hsl(${(index * 360 / totalTracks) % 360}, 70%, 60%)`
 **Why only a few seconds?**
 - A 3-minute MP3 at 320kbps ≈ 7.2 MB
 - A 50-track playlist ≈ 360 MB (too much!)
-- 15s segments × 2 (start + end) × 50 tracks ≈ 36 MB (manageable) — cached at
-  the longest preview length so the dial can change it without reloading
+- 15 s × 2 (start + end) as decoded stereo floats at 48 kHz ≈ 11 MB a track,
+  cached at the longest preview length so the dial can change it without reloading
+- A whole song decodes to some 90 MB (4 minutes), so only three load at once.
+  Measured in Chrome with 20 songs: 750-1000 MB while loading, 600-700 MB after
 
 **Caching strategy**:
-- Pre-load all segments on playlist load (for fast transitions)
-- Clear cache on new playlist load
+- Pre-load all segments when an album opens, three at a time; the grid is usable meanwhile, and a click loads its track at once
+- Leaving an album clears the cache and cancels its loads
 - Option to load on-demand for huge playlists (future enhancement)
 
 ## Future Enhancements
@@ -265,3 +277,4 @@ Requires:
 - Visual feedback is crucial (colors, highlighting, numbers)
 - Audio should start playing within 100ms of click
 - Avoid loading spinners if possible (pre-load everything)
+- Make the `SequencePlayer` once (`useState(() => …)`): each one opens an AudioContext

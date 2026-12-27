@@ -32,12 +32,14 @@ Vite will automatically open [http://localhost:3000](http://localhost:3000) in y
 
 ![The start screen lists the suite's albums by cover, title and track count — here the two demo albums, Back to Normal and Skip On Back](docs/screenshots/albums.png)
 
-1. **Choose an Album**: Pick one of the suite's albums (from `data/albums.json`) on the start screen, or switch with the selector in the header
-2. **Set the preview length** (optional): Drag the dial's hand, scroll over it, or use the arrow keys — 5 to 15 s, 10 by default
+1. **Choose an Album**: Pick one of the suite's albums (from `data/albums.json`) on the start screen, or switch with the selector in the header. **Albums**, or your browser's Back, returns to the covers. Leaving a sequence of two tracks or more that isn't saved asks first
+2. **Set the preview length** (optional): Drag the dial's hand, scroll over it (one notch of a mouse wheel is one second), or use the arrow keys — 5 to 15 s, 10 by default
 3. **Build a Sequence**: Click tiles to add tracks to your sequence
    - First click: Plays the track's ending
    - Subsequent clicks: Plays transition (previous ending → new beginning)
    - Click the last track again to undo it
+   - While something plays, clicks on other tracks are ignored: wait, or stop it
+   - From the keyboard: Tab to a track, then Enter
 4. **Find what comes next**: Hover a tile and click its fan button, then *All other tracks* or *Remaining tracks*: its ending plays into each candidate's beginning in turn (**Skip** moves on). Click the one you like to put it right after
 5. **Order**: Switch *Order: Album / Sequence*. In sequence order, click the arrow between two tracks to hear just that transition. **Shuffle** keeps your order and adds the other tracks after it at random; press it again for another draw
 6. **Review**: Click "Replay" to hear the full sequence with visual highlighting (**■ Stop** or Esc stops anything)
@@ -74,14 +76,21 @@ Saved sequences use the same format as an album file, so the Player can open the
 }
 ```
 
-## Memory Optimization
+## Loading and memory
 
-Traditional players load entire audio files (50 tracks × 7MB ≈ 350MB). Sequence Builder keeps only the first and last 15 seconds of each track (50 tracks ≈ 36MB), enabling fast, smooth transitions without memory issues.
+Songs load three at a time, and each can be played as soon as it is there. A
+busy server is asked again after a pause; a song that can't be loaded is named
+above the tiles, with a **Try again** button, and Replay passes over it.
+
+Each song is downloaded and decoded whole, then only its first and last 15
+seconds are kept: about 11 MB a song. With an album of 20 songs, the browser
+tab settles at 600 to 700 MB in Chrome.
+
+Songs play at the volume their album gives them, as in the player.
 
 ## Browser Requirements
 
 - Modern browser with Web Audio API support
-- Server must support HTTP Range requests (for future optimization)
 
 ## Part of Mazy Suite
 

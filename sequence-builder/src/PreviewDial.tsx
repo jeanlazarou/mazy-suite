@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { wheelSteps } from './wheel';
 
 export const MIN_PREVIEW = 5;
 export const MAX_PREVIEW = 15;
@@ -42,10 +43,12 @@ function PreviewDial({ seconds, onChange }: PreviewDialProps) {
   // React's wheel listener is passive; the page must not scroll under the dial
   useEffect(() => {
     const svg = ref.current!;
+    const toSteps = wheelSteps();
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       const { seconds, onChange } = latest.current;
-      onChange(clamp(seconds + (e.deltaY < 0 ? 1 : -1)));
+      const step = toSteps(e);
+      if (step !== 0) onChange(clamp(seconds + step));
     };
     svg.addEventListener('wheel', onWheel, { passive: false });
     return () => svg.removeEventListener('wheel', onWheel);
