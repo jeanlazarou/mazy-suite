@@ -1,34 +1,13 @@
 import { useState, useEffect, useCallback } from 'react';
+import Cover from './Cover';
 import { resolveDataPath, resolveLyricsPath } from './DataPathHelper';
-
-// Define TypeScript interfaces
-interface Album {
-    name: string;
-    color?: string;
-    image?: string;
-    displayColor?: string;
-}
-
-interface Track {
-    url: string;
-    title: string;
-    creationDate: string;
-    authors: string[];
-    volume: number;
-    lyrics?: string[]; // Added lyrics property
-}
-
-interface AlbumData {
-    title: string;
-    period: {
-        from: string;
-        to: string;
-    };
-    playlist: Track[];
-}
+import {
+    Album, AlbumData, Lyrics, Track, fetchJson, fetchText, formatByline, formatPeriod, formatTrackCount, mapLimit,
+    parseSrt, playerUrl
+} from './library';
 
 interface TrackWithLyrics extends Track {
-    lyrics: string[];
+    lyrics: Lyrics;
     id: string;
 }
 
@@ -47,192 +26,63 @@ const AlbumTracksViewer = ({ albumName, onBack, dataPath }: AlbumTracksViewerPro
     const [error, setError] = useState<string | null>(null);
     const [draggedItem, setDraggedItem] = useState<TrackWithLyrics | null>(null);
     const [dragOverItem, setDragOverItem] = useState<TrackWithLyrics | null>(null);
-    const [albumImageUrl, setAlbumImageUrl] = useState<string | null>(null);
     const [albumInfo, setAlbumInfo] = useState<Album | null>(null);
 
     // Function to open player for the current album
     const openAlbumInPlayer = () => {
-        window.open(`../player/?list=${albumName}`, '_blank');
-    };
-
-    // Fetch data from JSON files using fetch API
-    const fetchData = async (url: string) => {
-        try {
-            const response = await fetch(url);
-            if (!response.ok) {
-                throw new Error(`HTTP error! Status: ${response.status}`);
-            }
-
-            const text = await response.text();
-            // Verify it's not returning HTML (index.html)
-            if (text.includes('<!DOCTYPE html>') || text.includes('<html>')) {
-                throw new Error(`Invalid JSON response from ${url}. Received HTML instead.`);
-            }
-
-            try {
-                return JSON.parse(text);
-            } catch (parseErr) {
-                throw new Error(`Error parsing JSON from ${url}: ${parseErr instanceof Error ? parseErr.message : 'Unknown error'}`);
-            }
-        } catch (err) {
-            if (err instanceof Error) {
-                throw new Error(`Error fetching data: ${err.message}`);
-            }
-            throw new Error('Unknown error occurred');
-        }
-    };
-
-    // Fetch SRT file content using fetch API
-    const fetchSrtContent = async (srtFileName: string) => {
-        try {
-            const response = await fetch(resolveLyricsPath(dataPath, srtFileName));
-            if (!response.ok) {
-                throw new Error(`HTTP error! Status: ${response.status}`);
-            }
-
-            const text = await response.text();
-            // Verify it's not returning HTML (index.html)
-            if (text.includes('<!DOCTYPE html>') || text.includes('<html>')) {
-                throw new Error(`Invalid SRT response. Received HTML instead.`);
-            }
-
-            return text;
-        } catch (err) {
-            if (err instanceof Error) {
-                throw new Error(`Error fetching SRT: ${err.message}`);
-            }
-            throw new Error('Unknown error occurred');
-        }
-    };
-
-    // Check if image exists
-    const checkImageExists = async (url: string) => {
-        try {
-            const response = await fetch(url, { method: 'HEAD' });
-            if (!response.ok) return false;
-
-            // Additional check for development environments that might return index.html
-            // for non-existent files - if content type is text/html, it's likely not an image
-            const contentType = response.headers.get('content-type');
-            if (contentType && contentType.startsWith('text/html')) {
-                return false;
-            }
-
-            return true;
-        } catch {
-            return false;
-        }
+        window.open(playerUrl(albumName), '_blank');
     };
 
     // Load album data on component mount
     useEffect(() => {
+        let cancelled = false;
+
+        const loadLyrics = async (track: Track): Promise<Lyrics> => {
+            try {
+                const srt = await fetchText(resolveLyricsPath(dataPath, track.title));
+                return srt === null ? 'missing' : parseSrt(srt);
+            } catch (err) {
+                console.error(`Error loading lyrics for ${track.title}:`, err);
+                return 'failed';
+            }
+        };
+
         const loadAlbumData = async () => {
             try {
-                setLoading(true);
-                setTracks([]);
-
                 // Fetch album info from albums.json
-                const albumsList = await fetchData(resolveDataPath(dataPath, 'albums.json'));
-                const selectedAlbumInfo = albumsList.find((a: Album) => a.name === albumName);
-                setAlbumInfo(selectedAlbumInfo);
+                const [albumsList, albumData] = await Promise.all([
+                    fetchJson<Album[]>(resolveDataPath(dataPath, 'albums.json')),
+                    fetchJson<AlbumData>(resolveDataPath(dataPath, `${albumName}.json`))
+                ]);
+                if (cancelled) return;
 
-                // Fetch album data
-                const albumData = await fetchData(resolveDataPath(dataPath, `${albumName}.json`));
+                const cards = albumData.playlist.map((track, i): TrackWithLyrics =>
+                    ({ ...track, lyrics: 'loading', id: `track-${i}` }));
+
+                setAlbumInfo(albumsList.find(a => a.name === albumName) ?? null);
                 setAlbum(albumData);
-
-                // Try to get album image
-                const imageExtension = selectedAlbumInfo?.image || 'jpg';
-
-                // Check if 500px version exists
-                const largeImageUrl = resolveDataPath(dataPath, `${albumName}-500.${imageExtension}`);
-                const smallImageUrl = resolveDataPath(dataPath, `${albumName}.${imageExtension}`);
-
-                const largeExists = await checkImageExists(largeImageUrl);
-                const smallExists = await checkImageExists(smallImageUrl);
-
-                if (largeExists) {
-                    setAlbumImageUrl(largeImageUrl);
-                } else if (smallExists) {
-                    setAlbumImageUrl(smallImageUrl);
-                } else {
-                    setAlbumImageUrl(null);
-                }
-
-                // Load all tracks with lyrics
-                await loadTracksWithLyrics(albumData.playlist);
-
+                setTracks(cards);
                 setLoading(false);
+
+                // The cards are there already; each gets its lyrics as they come
+                await mapLimit(cards, 6, async (card) => {
+                    if (cancelled) return;
+                    const lyrics = await loadLyrics(card);
+                    if (!cancelled) {
+                        setTracks(current => current.map(track => track.id === card.id ? { ...track, lyrics } : track));
+                    }
+                });
             } catch (err) {
+                if (cancelled) return;
                 setError(`Error loading album: ${err instanceof Error ? err.message : 'Unknown error'}`);
                 setLoading(false);
             }
         };
 
-        if (albumName) {
-            loadAlbumData();
-        }
+        loadAlbumData();
+
+        return () => { cancelled = true; };
     }, [albumName, dataPath]);
-
-    // Load all tracks with their lyrics
-    const loadTracksWithLyrics = async (tracksList: Track[]) => {
-        const tracksWithLyrics: TrackWithLyrics[] = [];
-
-        for (const track of tracksList) {
-            try {
-                // Remove * or + from track title to get SRT filename
-                const srtFileName = track.title.replace(/[*+]$/, '');
-
-                try {
-                    const srtContent = await fetchSrtContent(srtFileName);
-                    const parsedLyrics = parseSrt(srtContent);
-
-                    tracksWithLyrics.push({
-                        ...track,
-                        lyrics: parsedLyrics,
-                        id: `track-${tracksWithLyrics.length}`
-                    });
-                } catch (err) {
-                    // If SRT file not found, add track with empty lyrics
-                    tracksWithLyrics.push({
-                        ...track,
-                        lyrics: [`No lyrics found for "${track.title}"`],
-                        id: `track-${tracksWithLyrics.length}`
-                    });
-                }
-            } catch (err) {
-                console.error(`Error loading lyrics for ${track.title}:`, err);
-            }
-        }
-
-        setTracks(tracksWithLyrics);
-    };
-
-    // Parse SRT file and extract lyrics
-    const parseSrt = (srtContent: string) => {
-        const lines = srtContent.split('\n');
-        const lyricsLines: string[] = [];
-
-        for (let i = 0; i < lines.length; i++) {
-            const line = lines[i].trim();
-
-            // Skip empty lines, timestamps and indices
-            if (line === '' || line.match(/^\d+$/) || line.match(/^\d{2}:\d{2}:\d{2},\d{3}\s-->\s\d{2}:\d{2}:\d{2},\d{3}$/)) {
-                continue;
-            }
-
-            // If we find a lyric line
-            if (!line.match(/^\d+$/) && !line.match(/-->/)) {
-                lyricsLines.push(line);
-            }
-        }
-
-        // Remove consecutive duplicates
-        const uniqueLyrics = lyricsLines.filter((line, index, arr) => {
-            return index === 0 || line !== arr[index - 1];
-        });
-
-        return uniqueLyrics;
-    };
 
     // Handle font size change
     const handleFontSizeChange = (newSize: number) => {
@@ -244,7 +94,14 @@ const AlbumTracksViewer = ({ albumName, onBack, dataPath }: AlbumTracksViewerPro
         setDraggedItem(item);
     };
 
+    // Also called when the card is let go outside the others, or with Escape
+    const handleDragEnd = () => {
+        setDraggedItem(null);
+        setDragOverItem(null);
+    };
+
     const handleDragOver = (e: React.DragEvent, item: TrackWithLyrics) => {
+        if (!draggedItem) return;
         e.preventDefault();
         setDragOverItem(item);
     };
@@ -266,10 +123,14 @@ const AlbumTracksViewer = ({ albumName, onBack, dataPath }: AlbumTracksViewerPro
             setTracks(newTracks);
         }
 
-        // Reset drag state
-        setDraggedItem(null);
-        setDragOverItem(null);
+        handleDragEnd();
     }, [draggedItem, dragOverItem, tracks]);
+
+    const lyricsNote = ({ title, lyrics }: TrackWithLyrics) => {
+        if (lyrics === 'loading') return 'Loading...';
+        if (lyrics === 'missing') return `No lyrics found for "${title}"`;
+        return 'The lyrics could not be loaded. Reload the page to try again.';
+    };
 
     // Get shortened lyrics preview
     const getLyricsPreview = (lyrics: string[]) => {
@@ -346,22 +207,22 @@ const AlbumTracksViewer = ({ albumName, onBack, dataPath }: AlbumTracksViewerPro
                 <>
                     {album && (
                         <div className="mb-4 flex items-center bg-white p-4 rounded-lg shadow-sm">
-                            {albumImageUrl && (
-                                <img
-                                    src={albumImageUrl}
-                                    alt={album.title}
-                                    className="w-20 h-20 object-cover rounded-md mr-4"
-                                />
-                            )}
+                            <Cover
+                                dataPath={dataPath}
+                                name={albumName}
+                                extension={albumInfo?.image}
+                                alt={album.title}
+                                className="w-20 h-20 object-cover rounded-md mr-4"
+                            />
                             <div>
                                 <h2 className="text-xl font-semibold">{album.title}</h2>
                                 {album.period && (
                                     <p className="text-gray-600 text-sm">
-                                        {album.period.from} - {album.period.to}
+                                        {formatPeriod(album.period)}
                                     </p>
                                 )}
                                 <p className="text-gray-500 text-sm mt-1">
-                                    {tracks.length} tracks {albumInfo?.color &&
+                                    {formatTrackCount(tracks.length)} {albumInfo?.color &&
                                         <span className="inline-block w-3 h-3 rounded-full ml-2"
                                             style={{ backgroundColor: albumInfo.displayColor || albumInfo.color }}></span>}
                                 </p>
@@ -380,6 +241,7 @@ const AlbumTracksViewer = ({ albumName, onBack, dataPath }: AlbumTracksViewerPro
                                         onDragStart={() => handleDragStart(track)}
                                         onDragOver={(e) => handleDragOver(e, track)}
                                         onDrop={handleDrop}
+                                        onDragEnd={handleDragEnd}
                                         className={`bg-white p-3 rounded-md shadow border cursor-move hover:shadow-md flex flex-col h-full relative ${dragOverItem && dragOverItem.id === track.id
                                             ? 'border-blue-500 bg-blue-50'
                                             : 'border-gray-200'
@@ -392,7 +254,7 @@ const AlbumTracksViewer = ({ albumName, onBack, dataPath }: AlbumTracksViewerPro
                                                     track.title}
                                             </h3>
                                             <p className="text-gray-600 text-xs truncate">
-                                                By: {track.authors.join(', ')} • {track.creationDate}
+                                                {formatByline(track)}
                                             </p>
                                         </div>
 
@@ -407,7 +269,9 @@ const AlbumTracksViewer = ({ albumName, onBack, dataPath }: AlbumTracksViewerPro
                                             maxHeight: fontSize > 12 ? '300px' : '200px',
                                             fontSize: `${fontSize}px`
                                         }}>
-                                            {fontSize <= 12 ? (
+                                            {typeof track.lyrics === 'string' ? (
+                                                <p className="text-gray-500">{lyricsNote(track)}</p>
+                                            ) : fontSize <= 12 ? (
                                                 <p className="text-gray-800">
                                                     {getLyricsPreview(track.lyrics)}
                                                 </p>

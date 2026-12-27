@@ -1,23 +1,16 @@
 import { useState, useEffect } from 'react';
+import Cover from './Cover';
 import { resolveDataPath } from './DataPathHelper';
-
-// Define TypeScript interfaces
-interface Album {
-  name: string;
-  color?: string;
-  image?: string;
-  displayColor?: string;
-}
+import { Album, AlbumData, albumHash, fetchJson, formatPeriod, formatTrackCount, mapLimit, playerUrl } from './library';
 
 interface AlbumSelectionPageProps {
-  onSelectAlbum: (albumName: string) => void;
   dataPath: string;
   useFilteredAlbums: boolean;
 }
 
-const AlbumSelectionPage = ({ onSelectAlbum, dataPath, useFilteredAlbums }: AlbumSelectionPageProps) => {
+const AlbumSelectionPage = ({ dataPath, useFilteredAlbums }: AlbumSelectionPageProps) => {
   const [albums, setAlbums] = useState<Album[]>([]);
-  const [albumsData, setAlbumsData] = useState<Record<string, any>>({});
+  const [albumsData, setAlbumsData] = useState<Record<string, AlbumData>>({});
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState<string>('');
@@ -28,107 +21,46 @@ const AlbumSelectionPage = ({ onSelectAlbum, dataPath, useFilteredAlbums }: Albu
   };
 
   // Function to open player for a specific album
-  const openAlbumInPlayer = (albumName: string, event: React.MouseEvent) => {
-    event.stopPropagation(); // Prevent album selection in the current app
-    window.open(`../player/?list=${albumName}`, '_blank');
-  };
-
-  // Fetch data from JSON files using fetch API
-  const fetchData = async (url: string) => {
-    try {
-      const response = await fetch(url);
-      if (!response.ok) {
-        throw new Error(`HTTP error! Status: ${response.status}`);
-      }
-
-      const text = await response.text();
-      // Verify it's not returning HTML (index.html)
-      if (text.includes('<!DOCTYPE html>') || text.includes('<html>')) {
-        throw new Error(`Invalid JSON response from ${url}. Received HTML instead.`);
-      }
-
-      try {
-        return JSON.parse(text);
-      } catch (parseErr) {
-        throw new Error(`Error parsing JSON from ${url}: ${parseErr instanceof Error ? parseErr.message : 'Unknown error'}`);
-      }
-    } catch (err) {
-      if (err instanceof Error) {
-        throw new Error(`Error fetching data: ${err.message}`);
-      }
-      throw new Error('Unknown error occurred');
-    }
-  };
-
-  // Check if image exists
-  const checkImageExists = async (url: string) => {
-    try {
-      const response = await fetch(url, { method: 'HEAD' });
-      if (!response.ok) return false;
-
-      // Additional check for development environments that might return index.html
-      // for non-existent files - if content type is text/html, it's likely not an image
-      const contentType = response.headers.get('content-type');
-      if (contentType && contentType.startsWith('text/html')) {
-        return false;
-      }
-
-      return true;
-    } catch {
-      return false;
-    }
+  const openAlbumInPlayer = (albumName: string) => {
+    window.open(playerUrl(albumName), '_blank');
   };
 
   // Load albums on component mount
   useEffect(() => {
+    let cancelled = false;
+
     const loadAlbumsData = async () => {
       try {
         setLoading(true);
 
         // Fetch the list of albums (using filtered version if available)
-        const albumsList = await fetchData(resolveDataPath(dataPath, 'albums.json', useFilteredAlbums));
-        setAlbums(albumsList);
+        const albumsList = await fetchJson<Album[]>(resolveDataPath(dataPath, 'albums.json', useFilteredAlbums));
 
         // Fetch each album's data to get the title
-        const data: Record<string, any> = {};
+        const data: Record<string, AlbumData> = {};
 
-        for (const album of albumsList) {
+        await mapLimit(albumsList, 6, async (album) => {
           try {
-            const albumData = await fetchData(resolveDataPath(dataPath, `${album.name}.json`));
-            data[album.name] = {
-              title: albumData.title,
-              period: albumData.period,
-              trackCount: albumData.playlist.length
-            };
-
-            // Check for album image
-            const imageExtension = album.image || 'jpg';
-            const imageUrl = resolveDataPath(dataPath, `${album.name}.${imageExtension}`);
-            const largeImageUrl = resolveDataPath(dataPath, `${album.name}-500.${imageExtension}`);
-
-            const largeExists = await checkImageExists(largeImageUrl);
-            const smallExists = await checkImageExists(imageUrl);
-
-            if (largeExists) {
-              data[album.name].imageUrl = largeImageUrl;
-            } else if (smallExists) {
-              data[album.name].imageUrl = imageUrl;
-            }
+            data[album.name] = await fetchJson<AlbumData>(resolveDataPath(dataPath, `${album.name}.json`));
           } catch (err) {
             console.error(`Error loading data for ${album.name}:`, err);
           }
-        }
+        });
 
+        if (cancelled) return;
+        setAlbums(albumsList);
         setAlbumsData(data);
-        setLoading(false);
       } catch (err) {
+        if (cancelled) return;
         setError(`Error loading albums: ${err instanceof Error ? err.message : 'Unknown error'}`);
-        setLoading(false);
       }
+      setLoading(false);
     };
 
     loadAlbumsData();
-  }, [dataPath]);
+
+    return () => { cancelled = true; };
+  }, [dataPath, useFilteredAlbums]);
 
   // Get background color style for album card
   const getBackgroundStyle = (album: Album) => {
@@ -142,8 +74,7 @@ const AlbumSelectionPage = ({ onSelectAlbum, dataPath, useFilteredAlbums }: Albu
 
   // Filter albums based on search term
   const filteredAlbums = albums.filter(album => {
-    const albumInfo = albumsData[album.name] || {};
-    const albumTitle = albumInfo.title || album.name;
+    const albumTitle = albumsData[album.name]?.title || album.name;
     return albumTitle.toLowerCase().includes(searchTerm.toLowerCase());
   });
 
@@ -200,29 +131,34 @@ const AlbumSelectionPage = ({ onSelectAlbum, dataPath, useFilteredAlbums }: Albu
         </div>
       ) : filteredAlbums.length === 0 ? (
         <div className="flex justify-center items-center h-64 flex-col">
-          <p className="text-gray-500 mb-2">No albums found matching "{searchTerm}"</p>
-          <button
-            onClick={() => setSearchTerm('')}
-            className="text-blue-500 hover:text-blue-700"
-          >
-            Clear search
-          </button>
+          <p className="text-gray-500 mb-2">
+            {searchTerm ? `No albums found matching "${searchTerm}"` : 'No albums'}
+          </p>
+          {searchTerm && (
+            <button
+              onClick={() => setSearchTerm('')}
+              className="text-blue-500 hover:text-blue-700"
+            >
+              Clear search
+            </button>
+          )}
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
           {filteredAlbums.map((album) => {
-            const albumInfo = albumsData[album.name] || {};
+            const albumInfo = albumsData[album.name];
+            const title = albumInfo?.title || album.name;
+            const period = formatPeriod(albumInfo?.period);
 
             return (
               <div
                 key={album.name}
-                className="bg-white rounded-lg shadow-md overflow-hidden hover:shadow-lg transition-shadow cursor-pointer relative group"
-                onClick={() => onSelectAlbum(album.name)}
+                className="bg-white rounded-lg shadow-md overflow-hidden hover:shadow-lg transition-shadow relative group has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-blue-500"
               >
-                {/* Play button that appears only on hover */}
-                <div className="absolute bottom-3 right-3 z-10 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                {/* Play button that appears only on hover, or always where there is no mouse */}
+                <div className="absolute bottom-3 right-3 z-10 [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-200">
                   <button
-                    onClick={(e) => openAlbumInPlayer(album.name, e)}
+                    onClick={() => openAlbumInPlayer(album.name)}
                     className="bg-indigo-500 hover:bg-indigo-600 text-white p-2 rounded-full transition-all"
                     title="Play in music player"
                   >
@@ -236,30 +172,26 @@ const AlbumSelectionPage = ({ onSelectAlbum, dataPath, useFilteredAlbums }: Albu
                   className="h-40 bg-gray-200 flex items-center justify-center"
                   style={getBackgroundStyle(album)}
                 >
-                  {albumInfo.imageUrl ? (
-                    <img
-                      src={albumInfo.imageUrl}
-                      alt={albumInfo.title || album.name}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <div className="text-2xl font-bold text-white opacity-80">
-                      {albumInfo.title || album.name}
-                    </div>
-                  )}
+                  <Cover
+                    dataPath={dataPath}
+                    name={album.name}
+                    extension={album.image}
+                    alt=""
+                    className="w-full h-full object-cover"
+                    fallback={<div className="text-2xl font-bold text-white opacity-80">{title}</div>}
+                  />
                 </div>
                 <div className="p-4">
                   <h2 className="text-lg font-semibold text-gray-800">
-                    {albumInfo.title || album.name}
+                    {/* The link covers the whole card */}
+                    <a href={albumHash(album.name)} className="outline-none after:absolute after:inset-0">
+                      {title}
+                    </a>
                   </h2>
-                  {albumInfo.period && (
-                    <p className="text-sm text-gray-600">
-                      {albumInfo.period.from} - {albumInfo.period.to}
-                    </p>
-                  )}
-                  {albumInfo.trackCount && (
+                  {period && <p className="text-sm text-gray-600">{period}</p>}
+                  {albumInfo?.playlist && (
                     <p className="text-sm text-gray-600 mt-1">
-                      {albumInfo.trackCount} tracks
+                      {formatTrackCount(albumInfo.playlist.length)}
                     </p>
                   )}
                 </div>

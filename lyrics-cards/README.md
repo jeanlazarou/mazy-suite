@@ -1,54 +1,44 @@
-# React + TypeScript + Vite
+# lyrics-cards
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Browse your albums and read each song's lyrics, one card per song.
 
-Currently, two official plugins are available:
+## Using it
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+- The start page lists the albums; the search looks at their titles.
+- Click an album to see its songs. At the default text size a card shows the
+  first lines only; **from size 14 it shows all the lyrics**.
+- A line sung several times in a row is shown once.
+- Drag cards to compare songs side by side. The order isn't kept: to order an
+  album, use [sequence-builder](../sequence-builder/).
+- **Play Album**, or the round button on an album, opens it in the
+  [player](../player/).
+- Each album has its own address (`…/lyrics-cards/#back-to-normal`), so it can
+  be bookmarked, and the browser's Back returns to the list as you left it.
 
-## Expanding the ESLint configuration
+## The files it reads
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+The suite's shared `data/` folder, looked for inside the app's folder
+(`./data`), then beside it (`../data`, as on the site), then at the root
+(`/data`):
 
-```js
-export default tseslint.config({
-  extends: [
-    // Remove ...tseslint.configs.recommended and replace with this
-    ...tseslint.configs.recommendedTypeChecked,
-    // Alternatively, use this for stricter rules
-    ...tseslint.configs.strictTypeChecked,
-    // Optionally, add this for stylistic rules
-    ...tseslint.configs.stylisticTypeChecked,
-  ],
-  languageOptions: {
-    // other options...
-    parserOptions: {
-      project: ['./tsconfig.node.json', './tsconfig.app.json'],
-      tsconfigRootDir: import.meta.dirname,
-    },
-  },
-})
+- `albums.json`, the list of albums. If there is another `albums.json` beside
+  the app's folder (`../albums.json`), the start page lists only its albums.
+- `<album>.json`, with its cover `<album>-500.jpg`, else `<album>.jpg`
+  (or another type, given by `image` in `albums.json`)
+- `lyrics/<song title>.srt`, without the `*` or `+` that ends some titles
+
+It asks for a few files at a time, and waits and asks again when the server
+answers that it is busy.
+
+## Development
+
+```
+../scripts/link_data.sh demo lyrics-cards    # or library, for your own albums
+pnpm install
+pnpm dev
+pnpm test
+pnpm build                                   # static files, in dist/
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
-
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default tseslint.config({
-  plugins: {
-    // Add the react-x and react-dom plugins
-    'react-x': reactX,
-    'react-dom': reactDom,
-  },
-  rules: {
-    // other rules...
-    // Enable its recommended typescript rules
-    ...reactX.configs['recommended-typescript'].rules,
-    ...reactDom.configs.recommended.rules,
-  },
-})
-```
+- `src/library.ts`: fetching, reading SRT files, and what the cards say
+- `src/DataPathHelper.ts`: finding the data folder

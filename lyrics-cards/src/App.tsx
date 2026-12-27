@@ -1,21 +1,50 @@
-import { useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import './index.css';
 import AlbumTracksViewer from './AlbumTracksViewer';
 import AlbumSelectionPage from './AlbumSelectionPage';
 import { useDataPath } from './DataPathHelper';
+import { albumFromHash } from './library';
 
 function App() {
-  const [selectedAlbum, setSelectedAlbum] = useState<string>("");
+  // The address holds the album (…/#its-name), so the browser's Back works
+  const [selectedAlbum, setSelectedAlbum] = useState<string>(() => albumFromHash(location.hash));
+  const [listOpened, setListOpened] = useState<boolean>(!selectedAlbum);
+  const listScroll = useRef(0);
   const { dataPath, isLoading, error, useFilteredAlbums } = useDataPath();
 
-  // Function to handle album selection
-  const handleAlbumSelect = (albumName: string) => {
-    setSelectedAlbum(albumName);
+  const showAlbum = (name: string) => {
+    setSelectedAlbum(name);
+    if (!name) setListOpened(true);
   };
+
+  useEffect(() => {
+    history.scrollRestoration = 'manual';
+
+    const onHashChange = () => {
+      const name = albumFromHash(location.hash);
+      if (name && !selectedAlbum) {
+        listScroll.current = window.scrollY;
+        history.replaceState({ fromList: true }, '');
+      }
+      showAlbum(name);
+    };
+
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, [selectedAlbum]);
+
+  useLayoutEffect(() => {
+    window.scrollTo(0, selectedAlbum ? 0 : listScroll.current);
+  }, [selectedAlbum]);
 
   // Function to go back to album selection
   const handleBackToSelection = () => {
-    setSelectedAlbum("");
+    if (history.state?.fromList) {
+      history.back();
+    } else {
+      history.pushState(null, '', location.pathname + location.search);
+      showAlbum('');
+    }
   };
 
   // Show loading state while detecting the data path
@@ -44,18 +73,19 @@ function App() {
 
   return (
     <div className="min-h-screen bg-gray-100">
-      {selectedAlbum ? (
+      {selectedAlbum && (
         <AlbumTracksViewer
+          key={selectedAlbum}
           albumName={selectedAlbum}
           onBack={handleBackToSelection}
           dataPath={dataPath}
         />
-      ) : (
-        <AlbumSelectionPage
-          onSelectAlbum={handleAlbumSelect}
-          dataPath={dataPath}
-          useFilteredAlbums={useFilteredAlbums}
-        />
+      )}
+      {/* Kept while an album is open: its albums, search and place are still there on return */}
+      {listOpened && (
+        <div hidden={selectedAlbum !== ''}>
+          <AlbumSelectionPage dataPath={dataPath} useFilteredAlbums={useFilteredAlbums} />
+        </div>
       )}
     </div>
   );
