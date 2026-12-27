@@ -40,13 +40,52 @@ function toBase64Url(bytes) {
 const fromBase64Url = (text) =>
   Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
 
-export async function packVariation({ by, note, from, doc }) {
-  const json = JSON.stringify({
-    by: cleanText(by, MAX_NAME),
-    note: cleanText(note, MAX_NOTE),
-    from: cleanText(from, MAX_NAME),
-    doc,
-  });
+// Tells variations apart: the same name, note and mix give the same key
+function keyOf(by, note, doc) {
+  let h = 0x811c9dc5; // FNV-1a
+  for (const c of JSON.stringify([by, note, doc])) h = Math.imul(h ^ c.codePointAt(0), 0x01000193);
+  return (h >>> 0).toString(36);
+}
+
+// A variation as read from a link or from the published list:
+//
+//   { by, note, from, fromKey, doc, key, entry }
+//
+// `from` names the variation it started from and `fromKey` is its key, when it
+// didn't start from the original. `entry` is what to write to pass it on
+// unchanged. Throws when the mix document is no good.
+export function readVariation(data) {
+  const by = cleanText(data?.by, MAX_NAME);
+  const note = cleanText(data?.note, MAX_NOTE);
+  const from = cleanText(data?.from, MAX_NAME);
+  const fromKey = cleanText(data?.fromKey, 10) || null;
+  const doc = parseMixDoc(data?.doc);
+  return {
+    by, note, from, fromKey, doc,
+    key: keyOf(by, note, doc),
+    entry: { by, note, from, ...(fromKey ? { fromKey } : {}), doc: data.doc },
+  };
+}
+
+// --- variations.json, the ones kept with the song, next to its mix.json ----
+
+export const serializeVariationList = (variations) => ({
+  version: 1,
+  variations: variations.map((v) => v.entry),
+});
+
+// Throws unless every entry is good: a list read in part and saved again would
+// lose the rest.
+export function parseVariationList(data) {
+  if (data?.version !== 1 || !Array.isArray(data.variations)) throw new Error('not a list of variations');
+  const byKey = new Map(data.variations.map(readVariation).map((v) => [v.key, v]));
+  return [...byKey.values()];
+}
+
+// --- links ------------------------------------------------------------------
+
+export async function packVariation({ entry }) {
+  const json = JSON.stringify(entry);
   const packed = await through(new CompressionStream('deflate-raw'), new TextEncoder().encode(json));
   return FORMAT + toBase64Url(packed);
 }
@@ -64,12 +103,7 @@ export async function unpackVariation(text) {
   } catch {
     throw new Error('This link is incomplete: ask for it again, and copy all of it');
   }
-  return {
-    by: cleanText(data?.by, MAX_NAME),
-    note: cleanText(data?.note, MAX_NOTE),
-    from: cleanText(data?.from, MAX_NAME),
-    doc: parseMixDoc(data?.doc),
-  };
+  return readVariation(data);
 }
 
 // { song, v } from an address or its "#..." part; null when it names no song

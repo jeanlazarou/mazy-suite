@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { serializeMix } from '../src/model/mixdoc';
 import {
-  laneChanges, makeLink, mixSignature, packVariation, parseLink, unpackVariation,
+  laneChanges, makeLink, mixSignature, packVariation, parseLink, parseVariationList, readVariation,
+  serializeVariationList, unpackVariation,
 } from '../src/model/variation';
 
 const track = (id, over = {}) => ({
@@ -13,7 +14,7 @@ const doc = serializeMix(mix([track('drums', { mute: true, env: [{ id: 'a', t: 1
 
 describe('a variation in a link', () => {
   it('comes back whole, whatever the characters', async () => {
-    const packed = await packVariation({ by: ' Zoë  B. ', note: 'less drums\n“softer” 🎷 & more', from: 'Original', doc });
+    const packed = await packVariation(readVariation({ by: ' Zoë  B. ', note: 'less drums\n“softer” 🎷 & more', from: 'Original', doc }));
     expect(packed).toMatch(/^1\.[\w-]+$/);
     const back = await unpackVariation(packed);
     expect(back).toMatchObject({ by: 'Zoë B.', note: 'less drums “softer” 🎷 & more', from: 'Original' });
@@ -22,15 +23,44 @@ describe('a variation in a link', () => {
   });
 
   it('says so when it was cut, altered or made by another version', async () => {
-    const packed = await packVariation({ by: 'A', note: '', from: '', doc });
+    const packed = await packVariation(readVariation({ by: 'A', doc }));
     await expect(unpackVariation(packed.slice(0, -12))).rejects.toThrow('incomplete');
     await expect(unpackVariation('1.***')).rejects.toThrow('incomplete');
     await expect(unpackVariation(`2${packed.slice(1)}`)).rejects.toThrow('another version');
   });
 
   it('refuses one that unpacks to something huge', async () => {
-    const packed = await packVariation({ by: 'A', note: '', from: '', doc: { junk: 'x'.repeat(3_000_000) } });
+    const packed = await packVariation({ entry: { by: 'A', doc: { ...doc, junk: 'x'.repeat(3_000_000) } } });
     await expect(unpackVariation(packed)).rejects.toThrow('incomplete');
+  });
+});
+
+describe('the list kept with a song', () => {
+  const ana = readVariation({ by: 'Ana', note: 'softer', from: 'Original', doc });
+  const bo = readVariation({ by: 'Bo', note: '', from: 'Ana', fromKey: ana.key, doc });
+
+  it('comes back the same, and still knows who started from whom', () => {
+    const file = JSON.parse(JSON.stringify(serializeVariationList([ana, bo])));
+    const back = parseVariationList(file);
+    expect(back).toEqual([ana, bo]);
+    expect(back[1].fromKey).toBe(back[0].key);
+    expect(serializeVariationList(back)).toEqual(file);
+  });
+
+  it('has the same key as the link of the same variation, and another otherwise', async () => {
+    expect((await unpackVariation(await packVariation(ana))).key).toBe(ana.key);
+    expect(new Set([ana.key, bo.key, readVariation({ by: 'Ana', note: 'softer!', doc }).key]).size).toBe(3);
+  });
+
+  it('reads links and entries made before keys existed', () => {
+    expect(readVariation({ by: 'Bo', note: '', from: 'Ana', doc })).toMatchObject({ from: 'Ana', fromKey: null });
+  });
+
+  it('keeps one of two identical entries, and refuses a list with a bad one', () => {
+    const { entry } = ana;
+    expect(parseVariationList({ version: 1, variations: [entry, entry] })).toHaveLength(1);
+    expect(() => parseVariationList({ version: 1, variations: [entry, { by: 'x' }] })).toThrow();
+    expect(() => parseVariationList({ version: 2, variations: [] })).toThrow();
   });
 });
 

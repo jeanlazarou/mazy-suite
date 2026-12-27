@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMixStore } from '../state/store';
-import { selectActiveVersion, versionLabel } from '../state/versions';
+import { keepableVariations, parentLabel, selectActiveVersion, versionLabel, versionLabels } from '../state/versions';
 import { serializeMix } from '../model/mixdoc';
 import { makeLink } from '../model/variation';
 import { makeVersionLink } from '../actions/make_version_link';
+import { saveVariationList } from '../actions/save_variation_list';
 import { toggleShare } from '../actions/toggle_share';
 import { downloadBlob } from '../utils';
 
@@ -104,6 +105,70 @@ function ShareReceived() {
   );
 }
 
+// For whoever looks after the song's folder: which variations everyone finds
+// in the song, without needing their links
+function Keep() {
+  const s = useMixStore();
+  const [picked, setPicked] = useState({}); // key -> boolean, where it was clicked
+  const [saved, setSaved] = useState(false);
+  const all = keepableVariations(s);
+  if (s.listError) {
+    return (
+      <p className="problem keep">
+        The song’s variations.json could not be read ({s.listError}). Reload the page before
+        changing the list: saving it now would lose what is in it.
+      </p>
+    );
+  }
+  if (!all.length) return null;
+
+  const labels = versionLabels(s.versions);
+  const nameOf = (v) => labels.get(s.versions.find((x) => x.variation?.key === v.key)?.id) ?? (v.by || 'Variation');
+  const before = new Set(s.published.map((v) => v.key));
+  const shown = selectActiveVersion(s).variation?.key;
+  const isKept = (v) => picked[v.key] ?? (before.has(v.key) || (!saved && v.key === shown));
+  const kept = all.filter(isKept);
+  const changed = kept.length !== before.size || kept.some((v) => !before.has(v.key));
+
+  const save = () => {
+    saveVariationList(kept);
+    setPicked({});
+    setSaved(true);
+  };
+
+  return (
+    <div className="keep">
+      <h2>Keep variations with the song</h2>
+      <p className="dim">
+        For whoever looks after the song’s folder: everyone who opens the song finds the ones
+        ticked here, without their links.
+      </p>
+      {all.map((v) => {
+        const parent = parentLabel(s.versions, v);
+        return (
+          <label key={v.key}>
+            <input
+              type="checkbox"
+              checked={isKept(v)}
+              onChange={(e) => {
+                setPicked({ ...picked, [v.key]: e.target.checked });
+                setSaved(false);
+              }}
+            />
+            <span>
+              {nameOf(v)}
+              {v.note && <span className="dim"> “{v.note}”</span>}
+              {parent && <span className="dim"> from {parent}’s</span>}
+            </span>
+          </label>
+        );
+      })}
+      <button type="button" disabled={!changed} onClick={save}>Save variations.json</button>
+      {saved && !changed && <p>Now upload it next to the song’s mix.json, in place of the one there.</p>}
+    </div>
+  );
+}
+
 // A song opened from local files or the suite: how to put it online
 function Publish() {
   const song = useMixStore((s) => s.song);
@@ -198,6 +263,7 @@ export default function ShareBox() {
     <div className="modal-backdrop" onClick={toggleShare}>
       <div className="modal share" role="dialog" aria-label="Share" onClick={(e) => e.stopPropagation()}>
         {!active ? <Publish /> : active.kind === 'mine' ? <Propose /> : <ShareReceived />}
+        {active && <Keep />}
       </div>
     </div>
   );

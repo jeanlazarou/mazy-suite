@@ -58,6 +58,19 @@ the same spot. The lanes that differ from the original say what changed, and a
 dashed line shows the original level. **+ Variation** adds more links, to
 compare several, and changing a variation starts yours from it.
 
+**Keeping the good ones**
+
+Whoever looks after the song's folder can keep variations with the song, so
+that everyone finds them there without their links:
+
+1. Open the song, and add the variations with their links.
+2. In **Share…**, under "Keep variations with the song", tick the ones to keep,
+   and save `variations.json`.
+3. Upload it next to the song's `mix.json`, in place of the one there.
+
+They show the next time someone opens or reloads the song, with the variation
+each one started from. Untick one and upload again to take it out.
+
 Drawing needs a computer. A phone is for listening and comparing.
 
 ## In the suite
@@ -72,6 +85,7 @@ stems → track_mixer → mixdown (WAV) → mix-mastering → player
 
 All the milestones of the specification are built: level lines, mute and fade
 regions, groups, EQ, pan, zoom, undo, saving, export, and opening songs from the
-suite's `data/stems/<album>/<song>/`. Shared mixes came after them (v0.2.0).
+suite's `data/stems/<album>/<song>/`. Shared mixes came after them (v0.2.0),
+then the variations kept with a song (v0.3.0).
 Opening from the suite, **Suite…**, and saving next
 to the stems need the dev server; elsewhere **Open…** and downloads do the same.

@@ -97,8 +97,12 @@ gain curve or audio-less group/master lanes).
   - Tracks keep their id in every version (the buffers are shared), so audio
     can't be loaded or added in a shared song; groups are matched by name.
   - Below 700 px (`SMALL_SCREEN`, and styles.css) a touch only seeks.
-  - Next, agreed but not built: a published list of variations. New audio parts
-    in a variation are left out for now.
+  - v0.3.0: `variations.json`, next to `mix.json`, holds the variations kept
+    with the song. It is a separate file so that saving a mix can't drop them,
+    and it isn't offered for saving when it could not be read (only a 404 means
+    "no list yet"). `keyOf` tells variations apart and links one to its parent:
+    keep `parseMixDoc`'s output stable, the key is made from it.
+  - New audio parts in a variation are left out for now, by choice.
 - `sketch/index.html` — the original dependency-free prototype, kept as an
   interaction-feel reference only.
 

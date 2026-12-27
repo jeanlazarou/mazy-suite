@@ -83,6 +83,7 @@ const GROUPS = [
       g('Hear another version', 'click its name'),
       k('Back and forth between two', 'V'),
       g('Compare more variations', '+ Variation, paste a link'),
+      g('Keep variations with the song', 'Share…, then upload the file'),
     ],
   },
   {

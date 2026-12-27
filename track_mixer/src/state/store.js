@@ -24,6 +24,8 @@ export const useMixStore = create(() => ({
   markersVisible: true, // also gates snapping
   shared: null, // { dir, title } when opened from a link to a published song
   versions: [], // of a shared song, see versions.js
+  published: [], // the variations in the song's variations.json (readVariation's shape)
+  listError: null, // why that list could not be read: it must not be saved over
   activeVersion: null,
   previousVersion: null, // the one V goes back to
   loading: null, // { title, done, total } while a shared song loads

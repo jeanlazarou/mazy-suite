@@ -232,9 +232,15 @@ use the part of the address after `#`, which browsers don't send to the server:
 
 - `<mixer>#song=<folder>`: the song with its published mix.
 - `<mixer>#song=<folder>&v=1.<data>`: the same with a variation. `<data>` is
-  `{ "by", "note", "from", "doc" }`, where `doc` is a mix document, as JSON
+  `{ "by", "note", "from", "fromKey", "doc" }`, where `doc` is a mix document, as JSON
   compressed with deflate-raw and written in base64url. `1` is the format's
   version.
+
+`variations.json`, optional and next to `mix.json`, lists the variations kept
+with the song: `{ "version": 1, "variations": [...] }`, each entry like `<data>`
+before compression. `from` is the name of the variation it started from, and
+`fromKey` its key, computed from its name, note and mix; there is no `fromKey`
+when it started from the original.
 
 A stem missing from a variation's document was removed from that mix. The
 folder and the mixer are on the same site (elsewhere, the folder's server has to

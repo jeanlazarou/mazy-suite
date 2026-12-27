@@ -6,20 +6,41 @@ import { uid } from '../actions/ids';
 // received by link, and the user's own. The store holds the active one live;
 // the others wait in `versions` as snapshots, with their own undo history.
 //
-//   { id, kind: 'original' | 'received' | 'mine', by, note, from, mix,
-//     past, future, sentSignature }
+//   { id, kind: 'original' | 'received' | 'mine', by, note, from, fromKey, mix,
+//     past, future, sentSignature, variation }
+//
+// `variation` is what its link carries (readVariation's shape): none for the
+// original, and for one's own, the last link made.
 //
 // The original and the received ones never change: the first edit made on one
 // starts a version of the user's own.
 
 const pickMix = (s) => ({ tracks: s.tracks, groups: s.groups, master: s.master, durations: s.durations });
 
-export const makeVersion = (kind, mix, { by = '', note = '', from = '' } = {}) => ({
-  id: uid('ver'), kind, by, note, from, mix, past: [], future: [], sentSignature: null,
+export const makeVersion = (kind, mix, { by = '', note = '', from = '', fromKey = null, variation = null } = {}) => ({
+  id: uid('ver'), kind, by, note, from, fromKey, mix, past: [], future: [], sentSignature: null, variation,
 });
 
 export const versionLabel = (v) =>
   v.kind === 'original' ? 'Original' : v.by || (v.kind === 'mine' ? 'Yours' : 'Variation');
+
+// id -> label, numbered when several have the same: Ana, Ana 2
+export const versionLabels = (versions) => {
+  const seen = new Map();
+  return new Map(versions.map((v) => {
+    const label = versionLabel(v);
+    const nth = (seen.get(label) ?? 0) + 1;
+    seen.set(label, nth);
+    return [v.id, nth > 1 ? `${label} ${nth}` : label];
+  }));
+};
+
+// Label of the version a variation started from; '' for the original
+export const parentLabel = (versions, { from, fromKey }) => {
+  const parent = fromKey && versions.find((v) => v.variation?.key === fromKey);
+  if (parent) return versionLabels(versions).get(parent.id);
+  return from === 'Original' ? '' : from;
+};
 
 export const selectActiveVersion = (s) => s.versions.find((v) => v.id === s.activeVersion) ?? null;
 export const selectOriginal = (s) => s.versions.find((v) => v.kind === 'original') ?? null;
@@ -60,6 +81,18 @@ export const showVersion = (s, id) => {
   };
 };
 
+// The variations that can be kept with the song: those kept already, then the
+// ones received, and one's own when its link is up to date
+export const keepableVariations = (s) => {
+  const byKey = new Map(s.published.map((v) => [v.key, v]));
+  for (const v of settledVersions(s)) {
+    if (!v.variation || byKey.has(v.variation.key)) continue;
+    if (v.kind === 'mine' && mixSignature(v.mix) !== v.sentSignature) continue;
+    byKey.set(v.variation.key, v.variation);
+  }
+  return [...byKey.values()];
+};
+
 export const hasUnsentChanges = (s) =>
   settledVersions(s).some((v) => v.kind === 'mine' && mixSignature(v.mix) !== v.sentSignature);
 
@@ -71,7 +104,9 @@ useMixStore.subscribe((s, before) => {
 
   if (active.kind !== 'mine') {
     if (mixSignature(s) === mixSignature(active.mix)) return; // solo, or a point not moved yet
-    const mine = { ...makeVersion('mine', pickMix(s), { from: versionLabel(active) }), source: active.id };
+    const mine = { ...makeVersion('mine', pickMix(s), {
+      from: versionLabel(active), fromKey: active.variation?.key ?? null,
+    }), source: active.id };
     useMixStore.setState({
       versions: [...s.versions, mine], activeVersion: mine.id, previousVersion: active.id,
     });

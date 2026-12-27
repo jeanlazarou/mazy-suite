@@ -1,6 +1,6 @@
 import { useMixStore } from '../state/store';
 import { serializeMix } from '../model/mixdoc';
-import { makeLink, mixSignature, packVariation } from '../model/variation';
+import { makeLink, mixSignature, packVariation, readVariation } from '../model/variation';
 import { selectActiveVersion } from '../state/versions';
 
 // The link to the version shown: the song's own for the original, else one
@@ -10,18 +10,20 @@ export const makeVersionLink = async (typed = {}) => {
   const s = useMixStore.getState();
   const active = selectActiveVersion(s);
   let packed = null;
-  if (active.kind !== 'original') {
-    const { by, note } = { by: active.by, note: active.note, ...typed };
+  if (active.kind === 'received') {
+    packed = await packVariation(active.variation);
+  } else if (active.kind === 'mine') {
     const { tracks, groups, master, song, markersSource } = s;
-    packed = await packVariation({
-      by, note, from: active.from, doc: serializeMix({ tracks, groups, master, song, markersSource }),
+    const variation = readVariation({
+      by: active.by, note: active.note, ...typed, from: active.from, fromKey: active.fromKey,
+      doc: serializeMix({ tracks, groups, master, song, markersSource }),
     });
-    if (active.kind === 'mine') {
-      const sentSignature = mixSignature(s);
-      useMixStore.setState((now) => ({
-        versions: now.versions.map((v) => (v.id === active.id ? { ...v, by, note, sentSignature } : v)),
-      }));
-    }
+    packed = await packVariation(variation);
+    const { by, note } = variation;
+    const sentSignature = mixSignature(s);
+    useMixStore.setState((now) => ({
+      versions: now.versions.map((v) => (v.id === active.id ? { ...v, by, note, sentSignature, variation } : v)),
+    }));
   }
   const link = makeLink(window.location.href, s.shared.dir, packed);
   window.history.replaceState(null, '', link);

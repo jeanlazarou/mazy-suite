@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMixStore } from '../state/store';
-import { selectActiveVersion, selectOriginal, versionLabel } from '../state/versions';
+import { selectActiveVersion, selectOriginal, parentLabel, versionLabels } from '../state/versions';
 import { parseLink } from '../model/variation';
 import { switchVersion } from '../actions/switch_version';
 import { addVariation } from '../actions/add_variation';
@@ -17,11 +17,8 @@ export default function VersionBar() {
   const [pasting, setPasting] = useState(false);
   if (!shared || !active) return null;
 
-  const labels = versions.map(versionLabel);
-  const label = (v, i) => {
-    const nth = labels.slice(0, i + 1).filter((l) => l === labels[i]).length;
-    return nth > 1 ? `${labels[i]} ${nth}` : labels[i];
-  };
+  const labels = versionLabels(versions);
+  const parent = parentLabel(versions, active);
   const removed = original.mix.tracks.filter((t) => !tracks.some((x) => x.id === t.id)).map((t) => t.name);
 
   const paste = async (e) => {
@@ -37,14 +34,14 @@ export default function VersionBar() {
     <div className="versions">
       <strong className="song-title">{shared.title}</strong>
       <span className="tabs">
-        {versions.map((v, i) => (
+        {versions.map((v) => (
           <button
             key={v.id}
             className={v === active ? 'on' : ''}
             aria-pressed={v === active}
             title={v.note || (v.kind === 'original' ? 'The mix as published' : undefined)}
             onClick={() => switchVersion(v.id)}
-          >{label(v, i)}</button>
+          >{labels.get(v.id)}</button>
         ))}
         <button
           title="Paste another variation's link, to compare it with these"
@@ -59,9 +56,9 @@ export default function VersionBar() {
         </form>
       ) : (
         <span className="note">
-          {active.kind === 'original' && versions.length === 1 && 'Change anything to start a variation of your own'}
+          {active.kind === 'original' && !versions.some((v) => v.kind === 'mine') && 'Change anything to start a variation of your own'}
           {active.note && `“${active.note}”`}
-          {active.from && active.from !== 'Original' && <span className="dim"> from {active.from}’s</span>}
+          {parent && <span className="dim"> from {parent}’s</span>}
           {removed.length > 0 && <span className="dim"> without {removed.join(', ')}</span>}
         </span>
       )}

@@ -255,10 +255,15 @@ input[type="file"] { display: none; }
   padding: 6px 8px;
   font: inherit;
 }
-.modal.share { width: min(520px, 92vw); min-width: 0; max-width: none; padding: 20px; gap: 10px; }
+.modal.share { max-height: 82vh; overflow-y: auto; width: min(520px, 92vw); min-width: 0; max-width: none; padding: 20px; gap: 10px; }
 .modal.share h2 { font-size: 15px; color: var(--text); }
 .modal.share form { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
 .modal.share label { display: flex; flex-direction: column; gap: 4px; width: 100%; }
+.keep { border-top: 1px solid var(--lane-edge); padding-top: 12px; margin-top: 4px; }
+div.keep { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.modal.share .keep label { flex-direction: row; gap: 8px; align-items: baseline; }
+.modal.share .keep input { width: auto; flex: none; }
+.modal.share button:disabled { opacity: 0.45; cursor: default; }
 .link-field { display: flex; gap: 6px; width: 100%; }
 .link-field button { flex: none; }
 

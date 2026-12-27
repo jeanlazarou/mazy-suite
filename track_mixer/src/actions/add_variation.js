@@ -9,7 +9,8 @@ import { showToast } from './show_toast';
 // show it. One that is already there is only shown.
 export const addVariation = async (packed) => {
   try {
-    const { by, note, from, doc } = await unpackVariation(packed);
+    const variation = await unpackVariation(packed);
+    const { by, note, from, fromKey, doc } = variation;
     const s = useMixStore.getState();
     // all the song's tracks, whatever the active version removed
     const mix = versionMixFromDoc(doc, selectOriginal(s).mix);
@@ -21,7 +22,7 @@ export const addVariation = async (packed) => {
       switchVersion(known.id);
       return true;
     }
-    const version = makeVersion('received', mix, { by, note, from });
+    const version = makeVersion('received', mix, { by, note, from, fromKey, variation });
     useMixStore.setState({ versions: [...s.versions, version] });
     switchVersion(version.id);
     return true;
