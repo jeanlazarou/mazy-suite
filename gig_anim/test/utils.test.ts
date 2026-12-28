@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Lyric, Track } from '../src/types';
 import { gridCells } from '../src/utils/gridCells';
+import { toHSL } from '../src/utils/hsl';
 import { parseSRT } from '../src/utils/lyricsUtils';
 import { findTrackIndex, indexAfterChange, readPerformance } from '../src/utils/performance';
 
@@ -80,5 +81,16 @@ describe('the grid', () => {
 
   it('is empty without lyrics', () => {
     expect(gridCells([], 4, 7).cells).toEqual([]);
+  });
+});
+
+describe('colours for Layer pictures', () => {
+  it('turns the colours of themes into hue, saturation and lightness', () => {
+    expect(toHSL('#ff0000')).toEqual({ hue: 0, sat: 100, light: 50 });
+    expect(toHSL('#00FFFF')).toEqual({ hue: 180, sat: 100, light: 50 });
+    expect(toHSL('#8B4513')).toEqual({ hue: 25, sat: 75.9, light: 31 });
+    expect(toHSL('#ff00bf').hue).toBe(315.1);
+    expect(toHSL('#808080')).toEqual({ hue: 0, sat: 0, light: 50.2 });
+    expect(toHSL('black')).toEqual({ hue: 0, sat: 0, light: 0 });
   });
 });

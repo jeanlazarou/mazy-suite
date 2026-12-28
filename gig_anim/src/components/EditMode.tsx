@@ -23,6 +23,7 @@ import { PrompterLink } from './PrompterLink';
 import { useExternalCommands } from '../context/ExternalCommandsContext';
 import { usePlayback } from '../context/PlaybackContext';
 import { readPerformance } from '../utils/performance';
+import { pictureOf, pictures } from '../pictures';
 import { CAN_FOLLOW_SONG, followsSong } from '../hooks/useSongTimeline';
 
 import './EditMode.css';
@@ -84,6 +85,10 @@ export const EditMode: React.FC<EditModeProps> = ({
 
     const handleAnimationTypeChange = (event: SelectChangeEvent<AnimationType>) => {
         changeCurrentTrack({ animationType: event.target.value as AnimationType });
+    };
+
+    const handlePictureChange = (event: SelectChangeEvent<string>) => {
+        changeCurrentTrack({ picture: event.target.value });
     };
 
     const handleFollowSongChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -209,6 +214,7 @@ export const EditMode: React.FC<EditModeProps> = ({
                         <MenuItem value="neon">Neon</MenuItem>
                         <MenuItem value="none">None</MenuItem>
                         <MenuItem value="grid">Grid</MenuItem>
+                        <MenuItem value="layer">Layer picture</MenuItem>
                         <MenuItem value="scatter">Scatter</MenuItem>
                         <MenuItem value="spiral">Spiral</MenuItem>
                         <MenuItem value="splitflap">Split-flap board</MenuItem>
@@ -222,6 +228,22 @@ export const EditMode: React.FC<EditModeProps> = ({
                         <MenuItem value="cloud">Word cloud</MenuItem>
                     </Select>
                 </FormControl>
+                {currentTrack?.animationType === 'layer' && (
+                    <FormControl fullWidth margin="normal">
+                        <InputLabel id="picture-select-label">Picture</InputLabel>
+                        <Select<string>
+                            label="Picture"
+                            labelId="picture-select-label"
+                            id="picture-select"
+                            value={pictureOf(currentTrack.picture)}
+                            onChange={handlePictureChange}
+                        >
+                            {Object.keys(pictures).map(name => (
+                                <MenuItem key={name} value={name}>{name}</MenuItem>
+                            ))}
+                        </Select>
+                    </FormControl>
+                )}
                 {currentTrack && CAN_FOLLOW_SONG.includes(currentTrack.animationType) && (
                     <FormControlLabel
                         sx={{ color: 'black' }}
