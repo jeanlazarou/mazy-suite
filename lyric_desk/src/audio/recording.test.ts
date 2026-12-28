@@ -3,7 +3,7 @@ import type { Run } from './clock.ts'
 import { CLICK_GAP_S, CLICKS, findDelay, sweep } from './delay.ts'
 import { passesOf, sliceOf, worthKeeping } from './passes.ts'
 import { impulse } from './reverb.ts'
-import { decodeWav, encodeWav, normalized, placeInSong } from './wav.ts'
+import { decodeWav, encodeWav, heardIn, normalized, placeInSong } from './wav.ts'
 
 /** Two seconds of lead-in to a loop from 10 to 14. */
 const led: Run = { startedAt: 100, from: 8, loop: { start: 10, end: 14 } }
@@ -105,8 +105,23 @@ describe('WAV', () => {
     expect(() => decodeWav(new ArrayBuffer(100))).toThrow()
   })
   it('for a DAW starts at the zero of the song', () => {
-    const track = placeInSong(new Float32Array(400).fill(1), 100, 8.5, { start: 10, end: 12 })
+    const track = placeInSong([{ samples: new Float32Array(400).fill(1), offset: 8.5, start: 10, end: 12 }], 100)
     expect(track.length).toBe(1200)
     expect([999, 1050, 1150].map((i) => track[i])).toEqual([0, 1, 1])
+  })
+  it('joins several takes, silent between them', () => {
+    const sound = (level: number) => new Float32Array(1000).fill(level)
+    const track = placeInSong(
+      [{ samples: sound(0.5), offset: 0, start: 1, end: 3 }, { samples: sound(0.2), offset: 2, start: 3, end: 4 }, { samples: sound(0.5), offset: 0, start: 6, end: 7 }],
+      100
+    )
+    expect(track.length).toBe(700)
+    ;[0, 0.5, 0.2, 0, 0.5].forEach((v, i) => expect(track[[50, 200, 350, 500, 650][i]]).toBeCloseTo(v, 6))
+  })
+  it('from elsewhere is used from its first to its last sound', () => {
+    const track = new Float32Array(1000)
+    track.fill(0.3, 400, 600)
+    expect(heardIn(track, 100)).toEqual({ start: expect.closeTo(3.95, 6), end: expect.closeTo(6.05, 6) })
+    expect(heardIn(track.fill(0.00001), 100)).toBeNull()
   })
 })

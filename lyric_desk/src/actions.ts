@@ -2,8 +2,8 @@
 import { analyse } from './audio/analyse.ts'
 import { audioContext, player } from './audio/player.ts'
 import { recorder } from './audio/recorder.ts'
-import { heldSounds, holdSounds, soundBuffer } from './audio/sounds.ts'
-import { encodeWav, placeInSong } from './audio/wav.ts'
+import { heldSounds, holdSound, holdSounds, readVoice, samplesAt, soundBuffer } from './audio/sounds.ts'
+import { encodeWav, heardIn, normalized, placeInSong } from './audio/wav.ts'
 import { barTimes, snapTo } from './model/grid.ts'
 import {
   addScrap,
@@ -15,10 +15,11 @@ import {
   newSong,
   sectionIndexAt,
   sectionLoop,
+  sectionTitle,
   setGrid,
   splitSection,
 } from './model/song.ts'
-import { soundOf } from './model/takes.ts'
+import { cutsOf, nextNumber, overlap, partsOf, piecesOf, soundOf, voiceSegments, withinPart, wordsUnder, type VoiceSegment } from './model/takes.ts'
 import type { Grid, Loop, Song, Take } from './model/types.ts'
 import { isRecording, refreshVoices, startRecording } from './record.ts'
 import { follow, flush } from './storage/autosave.ts'
@@ -322,9 +323,10 @@ function stopRecording() {
   if (loop) seek(loop.start)
 }
 
-/** Listens to one take, round and round; again to stop. */
+/** Listens to one take, round and round in the selected part; again to stop. */
 export function toggleAudition(take: Take) {
   const { audition, playing } = state()
+  const song = state().song!
   if (isRecording()) stopRecording()
   if (audition?.takeId === take.id && playing) {
     togglePlay()
@@ -333,12 +335,13 @@ export function toggleAudition(take: Take) {
   }
   const sound = soundOf(take)
   const start = Math.max(sound.start, Math.min(take.range.start, take.keep?.start ?? Infinity), 0)
-  const end = Math.min(sound.end, Math.max(take.range.end, take.keep?.end ?? 0), state().song!.audio.duration)
-  if (end - start < MIN_LOOP) return
+  const end = Math.min(sound.end, Math.max(take.range.end, take.keep?.end ?? 0), song.audio.duration)
+  const loop = withinPart(song, Math.max(0, indexOfSection(song, song.view.sectionId)), { start, end })
+  if (loop.end - loop.start < MIN_LOOP) return
   player.pause()
-  set({ audition: { takeId: take.id, loop: { start, end } } })
+  set({ audition: { takeId: take.id, loop } })
   applyLoop()
-  seek(start)
+  seek(loop.start)
   player.play()
   set({ playing: player.playing })
 }
@@ -381,13 +384,89 @@ export const bringBack = (id: string) => changeTakes((takes) => takes.map((t) =>
 export const emptyDeleted = () => changeTakes((takes) => takes.filter((t) => !t.deleted))
 
 /** The kept stretch of a take, or all it was recorded over, for a DAW. */
-export async function saveTake(take: Take) {
+export const saveTake = (take: Take) =>
+  saveVoice(piecesOf(take, take.keep ?? take.range).map((piece) => ({ takeId: take.id, ...piece })), `take ${take.number}`)
+
+/** The kept takes as they are heard, joined in one file. */
+export const saveKept = () => saveVoice(voiceSegments(state().song?.takes ?? []), 'voice')
+
+async function saveVoice(segments: VoiceSegment[], name: string) {
   const { song } = state()
-  const buffer = await soundBuffer(take.id)
-  if (!song || !buffer) return say('The sound of this take is missing.')
-  const sound = soundOf(take)
-  const track = placeInSong(buffer.getChannelData(0), buffer.sampleRate, sound.start, take.keep ?? take.range)
-  download(encodeWav(track, buffer.sampleRate), fileNameOf(song).replace(EXTENSION, ` - take ${take.number}.wav`))
+  if (!song) return
+  if (!segments.length) return say('There is nothing to save: all of it is silenced.')
+  const buffers = new Map<string, AudioBuffer>()
+  for (const { takeId } of segments) {
+    const buffer = await soundBuffer(takeId)
+    if (!buffer) return say(`Nothing was saved: the sound of take ${song.takes.find((t) => t.id === takeId)?.number} is missing.`)
+    buffers.set(takeId, buffer)
+  }
+  const rate = Math.max(...[...buffers.values()].map((buffer) => buffer.sampleRate))
+  const samples = new Map<string, Float32Array>()
+  for (const [id, buffer] of buffers) samples.set(id, await samplesAt(buffer, rate))
+  const pieces = segments.map(({ takeId, start, end }) => ({
+    start,
+    end,
+    samples: samples.get(takeId)!,
+    offset: soundOf(song.takes.find((t) => t.id === takeId)!).start,
+  }))
+  download(encodeWav(placeInSong(pieces, rate), rate), fileNameOf(song).replace(EXTENSION, ` - ${name}.wav`))
+}
+
+/**
+ * Makes a take from a file that starts at the song's zero, as the saved WAVs
+ * do. With `replaced`, it takes the place of that take, which goes to the
+ * deleted list.
+ */
+export async function addVoice(file: File, replaced?: Take) {
+  const songId = state().song?.id
+  let voice: Awaited<ReturnType<typeof readVoice>>
+  try {
+    voice = await readVoice(file)
+  } catch {
+    return say(`Could not open ${file.name}: this browser cannot read it as audio.`)
+  }
+  const { song, audition } = state()
+  if (!song || song.id !== songId) return
+  const { samples, rate } = voice
+  const heard = heardIn(samples, rate)
+  if (!heard) return say(`${file.name} is silent.`)
+  // As it is now: it may have been changed while the file was read.
+  const old = replaced && song.takes.find((t) => t.id === replaced.id && !t.deleted)
+  if (replaced && !old) return
+  const place = old ? (old.keep ?? old.range) : { start: 0, end: song.audio.duration }
+  if (!overlap(heard, place)) {
+    return say(
+      old
+        ? `${file.name} has no voice where take ${old.number} is. It must start where the song starts, as the files of Save WAV do.`
+        : `${file.name} has no voice before the end of the song. It must start where the song starts.`
+    )
+  }
+  const first = Math.round(heard.start * rate)
+  const sound = samples.slice(first, Math.round(heard.end * rate))
+  const range = { start: heard.start, end: Math.min(heard.end, song.audio.duration) }
+  const now = Date.now()
+  const take: Take = {
+    ...(old ?? { range, keep: range, keptAt: now, measured: true, words: wordsUnder(song, range) }),
+    id: newId(),
+    number: nextNumber(song.takes),
+    start: first / rate,
+    duration: sound.length / rate,
+    nudge: 0,
+    cuts: old ? cutsOf(old) : [],
+    createdAt: now,
+    deleted: false,
+  }
+  if (old && audition?.takeId === old.id) endAudition()
+  // The sound first: the song is stored with whatever is held here.
+  holdSound(take.id, encodeWav(normalized(sound), rate))
+  changeTakes((takes) => [...takes.map((t) => (t.id === old?.id ? { ...t, deleted: true } : t)), take])
+  const parts = partsOf(state().song!, take)
+  const where = parts.length > 1 ? `shown in the ${parts.length} parts it covers` : `in ${sectionTitle(song, parts[0])}`
+  say(
+    old
+      ? `Take ${take.number} now stands in for take ${old.number}, which is in the deleted takes.`
+      : `${file.name} is take ${take.number}, ${where}. It is kept, so it is heard instead of the takes it covers.`
+  )
 }
 
 /* ------------------------------------------------------------- song map */

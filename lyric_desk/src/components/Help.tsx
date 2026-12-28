@@ -50,7 +50,7 @@ export const Help = ({ onClose }: { onClose: () => void }) => (
       <h3>On the waveform</h3>
       <p>Drag to loop a stretch; it follows the beats, unless you hold Alt. Click to go to a moment.</p>
       <h3>On a take</h3>
-      <p>Drag to keep only that stretch. Click to listen from there.</p>
+      <p>Drag to keep only that stretch. Shift+drag to silence one; More puts it back. Click to listen from there.</p>
       <p>On a Mac, ⌘ works for Ctrl, except with Space.</p>
     </section>
   </div>

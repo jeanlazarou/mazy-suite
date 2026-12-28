@@ -1,7 +1,7 @@
 /** Takes: which part they belong to, and which one is heard when. Pure. */
 import type { Loop, Section, Song, Take } from './types.ts'
 
-const overlap = (a: Loop, b: Loop) => Math.max(0, Math.min(a.end, b.end) - Math.max(a.start, b.start))
+export const overlap = (a: Loop, b: Loop) => Math.max(0, Math.min(a.end, b.end) - Math.max(a.start, b.start))
 
 const spanOf = (song: Song, index: number): Loop => ({
   start: song.sections[index].start,
@@ -14,7 +14,37 @@ export const soundOf = (take: Take): Loop => ({
   end: take.start + take.nudge + take.duration,
 })
 
-/** The part a take shows in: the one it covers most of. */
+const moved = (loop: Loop, by: number): Loop => ({ start: loop.start + by, end: loop.end + by })
+
+/** What a take sings over a stretch: where it has sound, less what was cut out of it. */
+export function piecesOf(take: Take, stretch: Loop): Loop[] {
+  const sound = soundOf(take)
+  let pieces = [{ start: Math.max(0, sound.start, stretch.start), end: Math.min(sound.end, stretch.end) }]
+  for (const cut of cutsOf(take)) pieces = pieces.flatMap((piece) => without(piece, cut))
+  return pieces.filter((piece) => piece.end > piece.start)
+}
+
+/** What is left of a stretch once another is taken out of it. */
+const without = <T extends Loop>(from: T, out: Loop): T[] => [
+  ...(from.start < out.start ? [{ ...from, end: Math.min(from.end, out.start) }] : []),
+  ...(from.end > out.end ? [{ ...from, start: Math.max(from.start, out.end) }] : []),
+]
+
+/** Where the silenced stretches are in the song, as nudged. */
+export const cutsOf = (take: Take): Loop[] => take.cuts.map((cut) => moved(cut, take.nudge))
+
+/** The cuts of a take with one more, given in song time; those that touch become one. */
+export function withCut(take: Take, stretch: Loop): Loop[] {
+  const cuts: Loop[] = []
+  for (const cut of [...take.cuts, moved(stretch, -take.nudge)].sort((a, b) => a.start - b.start)) {
+    const last = cuts[cuts.length - 1]
+    if (last && cut.start <= last.end) cuts[cuts.length - 1] = { start: last.start, end: Math.max(last.end, cut.end) }
+    else cuts.push(cut)
+  }
+  return cuts
+}
+
+/** The part a take belongs to: the one it covers most of. */
 export function homeOf(song: Song, take: Take): number {
   let home = 0
   let most = 0
@@ -25,8 +55,32 @@ export function homeOf(song: Song, take: Take): number {
   return home
 }
 
+/** Less than this over the edge of a part is only a word running past it. */
+const IN_PART_S = 1
+/** How far past the edges of a part its takes are shown and heard. */
+const OVER_EDGE_S = 2
+
+/** The parts a stretch covers. */
+export const partsUnder = (song: Song, stretch: Loop): number[] =>
+  song.sections.map((_, i) => i).filter((i) => overlap(spanOf(song, i), stretch) >= IN_PART_S)
+
+/** Every part a take was sung over; its home, however short the take. */
+export function partsOf(song: Song, take: Take): number[] {
+  const parts = partsUnder(song, take.range)
+  return parts.length ? parts : [homeOf(song, take)]
+}
+
 export const takesOf = (song: Song, index: number) =>
-  song.takes.filter((take) => !take.deleted && homeOf(song, take) === index)
+  song.takes.filter((take) => !take.deleted && partsOf(song, take).includes(index))
+
+/** A stretch as seen from one part: a little over its edges is let in, more is cut at the edge. */
+export function withinPart(song: Song, index: number, stretch: Loop): Loop {
+  const { start, end } = spanOf(song, index)
+  return {
+    start: stretch.start < start - OVER_EDGE_S ? start : stretch.start,
+    end: stretch.end > end + OVER_EDGE_S ? end : stretch.end,
+  }
+}
 
 /** Sung: a kept take belongs here, or one from elsewhere covers half of it. */
 export function isSung(song: Song, index: number): boolean {
@@ -45,20 +99,15 @@ export interface VoiceSegment extends Loop {
 
 /**
  * What is heard of the kept takes, in song order and never two at once: where
- * they overlap, the one kept last covers the others.
+ * they overlap, the one kept last covers the others, except where it was cut.
  */
 export function voiceSegments(takes: Take[]): VoiceSegment[] {
   let segments: VoiceSegment[] = []
   for (const take of takes.filter((t) => t.keep && !t.deleted).sort((a, b) => a.keptAt - b.keptAt)) {
-    const sound = soundOf(take)
-    const start = Math.max(0, sound.start, take.keep!.start)
-    const end = Math.min(sound.end, take.keep!.end)
-    if (end <= start) continue
-    segments = segments.flatMap((s) => [
-      ...(s.start < start ? [{ ...s, end: Math.min(s.end, start) }] : []),
-      ...(s.end > end ? [{ ...s, start: Math.max(s.start, end) }] : []),
-    ])
-    segments.push({ takeId: take.id, start, end })
+    for (const piece of piecesOf(take, take.keep!)) {
+      segments = segments.flatMap((s) => without(s, piece))
+      segments.push({ takeId: take.id, ...piece })
+    }
   }
   return segments.sort((a, b) => a.start - b.start)
 }

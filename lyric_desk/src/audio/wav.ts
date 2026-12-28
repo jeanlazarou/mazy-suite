@@ -44,19 +44,42 @@ export function decodeWav(bytes: ArrayBuffer): { samples: Float32Array<ArrayBuff
   return { samples, rate: view.getUint32(24, true) }
 }
 
+/** A stretch of song and the sound over it; `offset` is where its first sample belongs. */
+export interface Piece {
+  start: number
+  end: number
+  samples: Float32Array
+  offset: number
+}
+
 /**
- * A stretch of a take on a silent track starting at the song's zero, so that
- * it falls into place beside the instrumental. `start` is where the take's
- * first sample belongs.
+ * Pieces of takes, never two at once, on a silent track starting at the song's
+ * zero, so that it falls into place beside the instrumental.
  */
-export function placeInSong(samples: Float32Array, rate: number, start: number, stretch: { start: number; end: number }) {
-  const from = Math.max(0, Math.round(stretch.start * rate))
-  const track = new Float32Array(Math.max(from, Math.round(stretch.end * rate)))
-  const shift = Math.round(start * rate)
+export function placeInSong(pieces: Piece[], rate: number): Float32Array<ArrayBuffer> {
+  const at = (time: number) => Math.max(0, Math.round(time * rate))
+  const track = new Float32Array(pieces.reduce((most, piece) => Math.max(most, at(piece.end)), 0))
   const fade = Math.round(0.006 * rate)
-  for (let i = from; i < track.length; i++) {
-    const edge = Math.min(1, (i - from) / fade, (track.length - 1 - i) / fade)
-    track[i] = (samples[i - shift] ?? 0) * edge
+  for (const { start, end, samples, offset } of pieces) {
+    const [from, to, shift] = [at(start), at(end), Math.round(offset * rate)]
+    for (let i = from; i < to; i++) {
+      const edge = Math.min(1, (i - from) / fade, (to - 1 - i) / fade)
+      track[i] = (samples[i - shift] ?? 0) * edge
+    }
   }
   return track
+}
+
+/** Below this a file is silent: about -80 dB. */
+const SILENT = 1e-4
+/** Left around what is heard, for the start and the end of a breath. */
+const AROUND_S = 0.05
+
+/** From the first to the last sound of a track that may start with minutes of silence, in seconds. */
+export function heardIn(samples: Float32Array, rate: number): { start: number; end: number } | null {
+  const first = samples.findIndex((v) => Math.abs(v) > SILENT)
+  if (first < 0) return null
+  let last = samples.length - 1
+  while (Math.abs(samples[last]) <= SILENT) last--
+  return { start: Math.max(0, first / rate - AROUND_S), end: Math.min(samples.length / rate, (last + 1) / rate + AROUND_S) }
 }

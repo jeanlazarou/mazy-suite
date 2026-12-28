@@ -75,6 +75,8 @@ export interface Take {
   /** The stretch worth keeping, and when that was decided; null until it is. */
   keep: Loop | null
   keptAt: number
+  /** Stretches silenced by hand, in order. They mark the sound, so `nudge` moves them too. */
+  cuts: Loop[]
   /** Moved by hand against the song, in seconds; positive is later. */
   nudge: number
   /** Whether the recording delay had been measured, or was only estimated. */
@@ -87,7 +89,7 @@ export interface Take {
 }
 
 export interface Song {
-  format: 3
+  format: 4
   id: string
   title: string
   authors: string

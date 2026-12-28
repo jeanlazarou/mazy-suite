@@ -45,6 +45,8 @@ rewrites `src/text/exceptions.txt`; run it after any change to `src/text/rule.ts
   (`Recorder.close`), or it writes silence over the next recording.
 - Takes hold times in the song, not from their section. They are outside undo:
   change them with `changeTakes()`. Only *Empty* erases a sound.
+- What a take sings is `piecesOf()`, never `keep` alone: it leaves out the `cuts`,
+  which are stored before `nudge` (`cutsOf()` gives them in song time).
 - `writeSong` stores the song and its takes' sounds in one transaction. Hold a
   sound (`holdSound`) before adding its take, or the take is stored without it.
 - Anything that moves the playback calls `player.onInterrupt` first, which ends a

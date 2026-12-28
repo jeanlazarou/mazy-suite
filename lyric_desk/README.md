@@ -74,15 +74,28 @@ takes appear under the words:
 
 - **Play** loops that take alone with the music. *Voice alone* mutes the music.
 - **Keep** the take, or drag on it to keep only a stretch.
+- **Silence a stretch** with `Shift`+drag: a cough, a word gone wrong. The sound
+  stays, and *Put back* under *More* brings it back. If an older kept take has that
+  moment, it is heard there instead.
 - **Kept takes play with the song, joined into one voice.** Where two overlap, the
   one kept last is heard. `V` turns them off and on.
+- **Save voice** makes one WAV of all the kept takes of the song, joined as you hear
+  them, but dry and at full level. It starts where the song starts.
 - Each take is **normalized**, as you would in a DAW: a quiet voice comes out as
   loud as a strong one. *Voice volume* sets it against the music.
 - **Reverb** puts the takes in a room while you listen. Only there: the takes and
   the WAV files stay dry. Set it to nothing if your microphone already
   comes in with reverb.
 - **More** has the timing (10 ms at a time), the words as they were sung, and *Save
-  WAV*. That file starts where the song starts, so it lines up in a DAW.
+  WAV* for this take alone. That file starts where the song starts too, so it lines
+  up in a DAW.
+- **Replace…**, under *More*, puts a file in the place of a take: save its WAV, clean
+  it in [vox_noise_gate](../vox_noise_gate/), and bring it back. The old take goes to
+  the deleted ones. **Add a WAV…** makes a new, kept take from a file instead, such as
+  a cleaned *Save voice*. Both need a file that starts where the song starts.
+- A take that runs through several parts shows in each of them, and *Play* loops the
+  part you are in. It is still one take: *Keep*, *Delete* and the kept stretch are for
+  all of it. To hear it whole, keep it and play the song with the loop off.
 - **Delete** puts a take in a list below, from which it can be brought back. Its
   sound is erased only by *Empty*. `Ctrl+Z` is for words and doesn't touch takes.
 

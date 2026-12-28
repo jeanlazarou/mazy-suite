@@ -106,6 +106,11 @@ in the song, and the words as they were when it was sung.
   word running past the loop's end can still be kept.
 - **Kept takes play joined,** as one voice. Where two overlap, the one kept last
   is heard. They are silent while recording.
+- **Silenced stretches:** part of a take can be taken out, and put back. It is only
+  marked, never erased, and an older kept take is heard there if there is one.
+- **Files from elsewhere:** a WAV starting at the song's zero can take the place of a
+  take, after cleaning it for instance, or become a new one. The take it replaces goes
+  to the deleted ones.
 - **Normalized:** every take is brought to the same peak level, in the exported WAV
   too, because a microphone through an ordinary Windows driver often comes in very
   low.
@@ -168,8 +173,8 @@ in the song, and the words as they were when it was sung.
   the strict form player_editor expects, to be finished there. A line lasts 1 s
   plus 0.21 s per syllable, as in the lyrics already timed by hand, and stops
   before the next one. Lines without a time are left out and listed.
-- **Export, a take:** a WAV that starts at the song's zero, so it lines up with
-  the instrumental in a DAW.
+- **Export, the voice:** a WAV that starts at the song's zero, so it lines up with
+  the instrumental in a DAW: one take, or all the kept ones joined as they are heard.
 
 ## Technical choices
 

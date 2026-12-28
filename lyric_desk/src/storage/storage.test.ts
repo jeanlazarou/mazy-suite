@@ -34,7 +34,7 @@ describe('songs in the browser', () => {
 })
 
 const take = (id: string, deleted = false): Take => ({
-  id, number: 1, start: 0, duration: 2, range: { start: 0, end: 2 }, keep: null, keptAt: 0, nudge: 0,
+  id, number: 1, start: 0, duration: 2, range: { start: 0, end: 2 }, keep: null, keptAt: 0, cuts: [], nudge: 0,
   measured: true, words: [], createdAt: 1, deleted,
 })
 const sounds = new Map(['a', 'b'].map((id) => [id, new Blob([id])]))

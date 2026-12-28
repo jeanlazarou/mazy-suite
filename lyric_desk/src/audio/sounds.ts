@@ -37,3 +37,25 @@ async function decode(blob: Blob | undefined) {
     return null
   }
 }
+
+/** A sound at another rate, for takes recorded on different interfaces to go in one file. */
+export async function samplesAt(buffer: AudioBuffer, rate: number): Promise<Float32Array> {
+  if (buffer.sampleRate === rate) return buffer.getChannelData(0)
+  const offline = new OfflineAudioContext(1, Math.ceil(buffer.duration * rate), rate)
+  const source = offline.createBufferSource()
+  source.buffer = buffer
+  source.connect(offline.destination)
+  source.start()
+  return (await offline.startRendering()).getChannelData(0)
+}
+
+/** A voice from an audio file, all its channels as one. Its rate becomes the player's. */
+export async function readVoice(file: Blob): Promise<{ samples: Float32Array<ArrayBuffer>; rate: number }> {
+  const buffer = await audioContext().decodeAudioData(await file.arrayBuffer())
+  const samples = new Float32Array(buffer.length)
+  for (let c = 0; c < buffer.numberOfChannels; c++) {
+    const channel = buffer.getChannelData(c)
+    for (let i = 0; i < samples.length; i++) samples[i] += channel[i] / buffer.numberOfChannels
+  }
+  return { samples, rate: buffer.sampleRate }
+}

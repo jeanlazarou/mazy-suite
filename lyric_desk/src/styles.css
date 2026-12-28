@@ -923,6 +923,19 @@ button.danger {
   border-inline: 2px solid var(--sung);
   pointer-events: none;
 }
+.take-cut {
+  position: absolute;
+  inset-block: 0;
+  background: color-mix(in srgb, var(--raised) 80%, transparent)
+    repeating-linear-gradient(135deg, transparent 0 4px, var(--soft) 4px 5px);
+  pointer-events: none;
+}
+.take-cuts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.9rem;
+}
 .take button[aria-pressed='true'] {
   background: color-mix(in srgb, var(--sung) 20%, transparent);
   border-color: var(--sung);

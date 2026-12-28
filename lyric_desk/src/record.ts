@@ -1,7 +1,7 @@
 /** Recording takes, and hearing them: the player, the microphone and the store together. */
 import { barTimes, tempoOf } from './model/grid.ts'
-import { newId } from './model/song.ts'
-import { nextNumber, soundOf, voiceSegments, wordsUnder } from './model/takes.ts'
+import { indexOfSection, newId } from './model/song.ts'
+import { nextNumber, partsUnder, piecesOf, soundOf, voiceSegments, withCut, wordsUnder } from './model/takes.ts'
 import type { Loop, Song, Take } from './model/types.ts'
 import type { Run } from './audio/clock.ts'
 import { audioContext, player, type Voice } from './audio/player.ts'
@@ -134,6 +134,7 @@ function keepPass(pass: Pass) {
     range: pass.range,
     keep: null,
     keptAt: 0,
+    cuts: [],
     nudge: 0,
     measured: session.measured,
     words: wordsUnder(song, pass.range),
@@ -152,9 +153,25 @@ export function changeTake(id: string, change: (take: Take) => Partial<Take>) {
   changeTakes((takes) => takes.map((t) => (t.id === id ? { ...t, ...change(t) } : t)))
 }
 
-export const keepStretch = (id: string, keep: Loop | null) =>
+export function keepStretch(id: string, keep: Loop | null) {
+  const { song } = state()
+  const before = song?.takes.find((t) => t.id === id)
   // Trimming a kept take leaves it where it was among the others.
   changeTake(id, (take) => ({ keep, keptAt: keep && take.keep ? take.keptAt : Date.now() }))
+  if (!song || !keep || !before?.keep) return
+  // The other parts are out of sight.
+  const here = indexOfSection(song, song.view.sectionId)
+  const still = partsUnder(song, keep)
+  if (partsUnder(song, before.keep).some((part) => part !== here && !still.includes(part))) {
+    say(`Only this stretch of take ${before.number} is kept now, and nothing in the other parts. To have it all again, press Kept, then Keep.`)
+  }
+}
+
+/** Silences a stretch; the sound itself stays, so it can be put back. */
+export const cutOut = (id: string, stretch: Loop) => changeTake(id, (take) => ({ cuts: withCut(take, stretch) }))
+
+export const putBack = (id: string, index: number) =>
+  changeTake(id, (take) => ({ cuts: take.cuts.filter((_, i) => i !== index) }))
 
 /* -------------------------------------------------------------- hearing */
 
@@ -162,7 +179,11 @@ export const keepStretch = (id: string, keep: Loop | null) =>
 function wanted(): { takeId: string; start: number; end: number }[] {
   const { song, audition, recording, voiceOn } = state()
   if (!song || recording) return []
-  if (audition) return [{ takeId: audition.takeId, start: audition.loop.start, end: audition.loop.end }]
+  if (audition) {
+    const { takeId, loop } = audition
+    const take = song.takes.find((t) => t.id === takeId)
+    return take ? piecesOf(take, loop).map((piece) => ({ takeId, ...piece })) : []
+  }
   return voiceOn ? voiceSegments(song.takes) : []
 }
 
