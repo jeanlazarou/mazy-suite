@@ -140,7 +140,7 @@ shows.
 
 ## In time with the song, or at random
 
-The `blinds`, `filings`, `grid`, `scatter`, `spiral` and `spotlight`
+The `blinds`, `filings`, `grid`, `layer`, `scatter`, `spiral` and `spotlight`
 animations can show the lines either way:
 
 - following the song, `"followSong": true` on the track: the lines in the
@@ -149,7 +149,7 @@ animations can show the lines either way:
   as long as it is sung, again and again, without end.
 
 The *Follow the song* switch in edit mode sets it. A track without
-`followSong` follows the song with `spotlight` only, as it always did.
+`followSong` follows the song with `layer` and `spotlight` only.
 
 Reloading either page ends the link: link again the same way. Scanning needs
 a camera and a page served over `https` or from `localhost`; on a plain `http`
@@ -159,10 +159,31 @@ Universal Clipboard between Apple devices, for instance).
 How the link works, and why it is built that way:
 [docs/peer-link.md](../docs/peer-link.md).
 
+## Layer pictures
+
+The `layer` animation (*Layer picture* in edit mode) shows a picture written in
+[Layer](https://github.com/jeanlazarou/layer): one of the `.layer` files of
+`src/pictures`, chosen under *Picture* in edit mode, or with `"picture"` on the
+track (`song` without it).
+
+To add one, make it in the Layer editor, save it, and put the file in that
+folder: its name is what edit mode lists. *Song*, in the editor's examples, is
+the one to start from. A picture gets the song through three functions, which it
+defines with samples to play with in the editor:
+
+| Function       | Replaced by                                               |
+| -------------- | --------------------------------------------------------- |
+| `lines()`      | the lines, `{start, end, text}`, times in seconds         |
+| `colours()`    | the theme's text colours, `{hue, sat, light}`, unless they are random |
+| `background()` | the theme's background, `{hue, sat, light}`               |
+
+and `t` is where the song is, in seconds. `lines()` is empty until the lyrics
+have loaded. The player in `src/vendor/layer` is a copy: see its README.
+
 ## Tests
 
-`pnpm test` runs the tests of the lyrics parser, the performance files and the
-grid.
+`pnpm test` runs the tests of the lyrics parser, the performance files, the
+grid and the colours given to Layer pictures.
 
 ## Stating in edit mode
 

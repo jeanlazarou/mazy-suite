@@ -5,11 +5,13 @@ import { useExternalCommands } from '../context/ExternalCommandsContext';
 import { shuffleArray } from '../utils/arrayUtils';
 
 // The animations that show the lines either in time with the song or at random
-export const CAN_FOLLOW_SONG: AnimationType[] = ['blinds', 'filings', 'grid', 'scatter', 'spiral', 'spotlight'];
+export const CAN_FOLLOW_SONG: AnimationType[] = ['blinds', 'filings', 'grid', 'layer', 'scatter', 'spiral', 'spotlight'];
 
-// Unset, only spotlight follows the song: it always did, the others didn't
+// Unset, only these follow the song: spotlight always did, the others didn't
+const FOLLOW_UNLESS_TOLD: AnimationType[] = ['layer', 'spotlight'];
+
 export const followsSong = (track: Track) => CAN_FOLLOW_SONG.includes(track.animationType)
-  && (track.followSong ?? track.animationType === 'spotlight');
+  && (track.followSong ?? FOLLOW_UNLESS_TOLD.includes(track.animationType));
 
 const GAP = 0.8; // s between two lines shown at random
 const READY = 24; // random lines planned after the one in focus

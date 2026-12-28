@@ -32,6 +32,8 @@ import SpotlightAnimation from './SpotlightAnimation';
 import BlindsAnimation from './BlindsAnimation';
 import FilingsAnimation from './FilingsAnimation';
 import ScatterAnimation from './ScatterAnimation';
+import LayerAnimation from './LayerAnimation';
+import { pictureOf } from '../pictures';
 import { followsSong } from '../hooks/useSongTimeline';
 
 import '../vendor/khoshnus/style.css'
@@ -142,6 +144,8 @@ export const LyricDisplay: React.FC<LyricDisplayProps> = ({ performanceData, cur
                 return <FilingsAnimation lyrics={lyrics} theme={currentTheme} follow={follow} />;
             case 'scatter':
                 return <ScatterAnimation lyrics={lyrics} theme={currentTheme} follow={follow} />;
+            case 'layer':
+                return <LayerAnimation lyrics={lyrics} theme={currentTheme} follow={follow} picture={pictureOf(currentTrack.picture)} />;
             default:
                 return (
                     <>

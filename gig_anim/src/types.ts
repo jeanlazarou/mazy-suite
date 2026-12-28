@@ -14,6 +14,7 @@ export type AnimationType =
   | "neon"
   | "none"
   | "grid"
+  | "layer"
   | "scatter"
   | "splitflap"
   | "spotlight"
@@ -54,6 +55,8 @@ export interface Track {
   // In time with the song, or the lines at random; for the animations that
   // can do both
   followSong?: boolean;
+  // Which one of src/pictures, for the layer animation
+  picture?: string;
 }
 
 export interface PerformanceData {
