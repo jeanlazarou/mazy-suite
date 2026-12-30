@@ -194,12 +194,15 @@ position = time.position + (time.playing ? (performance.now() - receivedAt) / 10
   message every second doesn't re-render the show; spotlight reads the ref on
   its own 50 ms tick.
 - **Track changes:** a state message for another track clears the clock until
-  that track's first time message arrives.
+  that track's first time message arrives. The clock carries its track, and an
+  animation for another one, chosen by hand, ignores it.
 - **No wall-clock sync:** the two devices' clocks never need to agree, since
   only time elapsed since a message counts.
 - **Jumps** (seek, restart) are picked up by the next time message, within a
   second.
 - **Without a link,** spotlight starts its clock when the animation shows.
+- **After the link is lost,** the song that was showing goes on from the last
+  message. The next one starts its clock when it shows.
 
 Measured between the prompter's actual WebAudio position and gig_anim's sweep:
 within 40–60 ms, on one machine. Across two devices the network adds a few

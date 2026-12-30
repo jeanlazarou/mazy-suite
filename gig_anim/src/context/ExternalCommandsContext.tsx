@@ -3,6 +3,7 @@ import { PeerLink, LinkStatus, PrompterState, isPrompterState, isPrompterTime } 
 
 /** Where the prompter was in the song, and when that was received */
 export interface PrompterClock {
+  track: { url: string; title: string };
   position: number; // s
   playing: boolean;
   receivedAt: number; // performance.now()
@@ -38,7 +39,7 @@ export const ExternalCommandsProvider: React.FC<ExternalCommandsProviderProps> =
   const [reply, setReply] = useState<string | null>(null);
   const [prompterState, setPrompterState] = useState<PrompterState | null>(null);
   const prompterClock = useRef<PrompterClock | null>(null);
-  const prompterTrack = useRef<string | undefined>(undefined);
+  const prompterTrack = useRef<PrompterClock['track'] | null>(null);
   const linkRef = useRef<PeerLink | null>(null);
 
   // Disable external commands when in edit mode
@@ -68,11 +69,16 @@ export const ExternalCommandsProvider: React.FC<ExternalCommandsProviderProps> =
     const { link, reply } = await PeerLink.answer(invite, setLinkStatus, (data) => {
       if (isPrompterState(data)) {
         // A new track's time follows its state: until then, no clock
-        if (data.track?.url !== prompterTrack.current) prompterClock.current = null;
-        prompterTrack.current = data.track?.url;
+        if (data.track?.url !== prompterTrack.current?.url) prompterClock.current = null;
+        prompterTrack.current = data.track;
         setPrompterState(data);
-      } else if (isPrompterTime(data)) {
-        prompterClock.current = { position: data.position, playing: data.playing, receivedAt: performance.now() };
+      } else if (isPrompterTime(data) && prompterTrack.current) {
+        prompterClock.current = {
+          track: prompterTrack.current,
+          position: data.position,
+          playing: data.playing,
+          receivedAt: performance.now()
+        };
       }
     });
     linkRef.current?.close();

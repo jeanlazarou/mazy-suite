@@ -1,8 +1,12 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import { useAnimationFrame } from 'framer-motion';
 import { AnimationType, Lyric, Track } from '../types';
 import { useExternalCommands } from '../context/ExternalCommandsContext';
 import { shuffleArray } from '../utils/arrayUtils';
+import { isSameTrack } from '../utils/performance';
+
+// The track an animation is for
+export const ShownTrack = createContext<Track | null>(null);
 
 // The animations that show the lines either in time with the song or at random
 export const CAN_FOLLOW_SONG: AnimationType[] = ['blinds', 'filings', 'grid', 'layer', 'scatter', 'spiral', 'spotlight'];
@@ -57,8 +61,14 @@ export interface SongTimeline {
 // in the song, else since the animation shows. Otherwise the lines at random,
 // without end.
 export const useSongTimeline = (lyrics: Lyric[], follow: boolean, lead = 0): SongTimeline => {
-  const { prompterClock } = useExternalCommands();
+  const { prompterClock, linkStatus } = useExternalCommands();
   const startedAt = useRef(performance.now());
+  // In a ref, for position to stay the same function
+  const shown = useRef({ track: null as Track | null, linked: false });
+  shown.current = {
+    track: useContext(ShownTrack),
+    linked: linkStatus === 'linked' || linkStatus === 'interrupted'
+  };
   const song = useMemo(() => lyrics
     .filter(line => line.text.trim())
     .sort((a, b) => a.start - b.start), [lyrics]);
@@ -70,7 +80,12 @@ export const useSongTimeline = (lyrics: Lyric[], follow: boolean, lead = 0): Son
 
   const position = useCallback(() => {
     const now = performance.now();
-    const clock = follow ? prompterClock.current : null;
+    const last = prompterClock.current;
+    const { track, linked } = shown.current;
+    // Not on another song, nor once the link is gone, except to finish the
+    // song that was showing
+    const clock = follow && last && track && isSameTrack(track, last.track)
+      && (linked || last.receivedAt >= startedAt.current) ? last : null;
     return lead + (clock
       ? clock.position + (clock.playing ? (now - clock.receivedAt) / 1000 : 0)
       : (now - startedAt.current) / 1000);

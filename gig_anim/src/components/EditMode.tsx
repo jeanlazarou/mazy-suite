@@ -108,8 +108,7 @@ export const EditMode: React.FC<EditModeProps> = ({
             ...performanceData,
             tracks: selectedTracks.map(track => ({
                 ...track,
-                theme: track.theme || 'default',
-                animationDelay: track.animationDelay || 0
+                theme: track.theme || 'default'
             })),
             albums: selectedAlbums,
         });

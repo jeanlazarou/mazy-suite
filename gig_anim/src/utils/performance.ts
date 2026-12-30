@@ -24,9 +24,15 @@ export const readPerformance = (data: Partial<PerformanceData> | null): Performa
 export const findTrackIndex = (tracks: Track[], track: { url: string; title: string }): number => {
   const byUrl = tracks.findIndex(t => t.id === track.url);
   if (byUrl !== -1) return byUrl;
-  const name = (title: string) => fileFromTitle(title).toLowerCase();
-  return tracks.findIndex(t => name(t.title) === name(track.title));
+  return tracks.findIndex(t => sameTitle(t, track));
 };
+
+/** Whether the prompter's track is this one */
+export const isSameTrack = (track: Track, other: { url: string; title: string }): boolean =>
+  track.id === other.url || sameTitle(track, other);
+
+const sameTitle = (a: { title: string }, b: { title: string }) =>
+  fileFromTitle(a.title).toLowerCase() === fileFromTitle(b.title).toLowerCase();
 
 /** Where the current track is once the list was changed, else the first one */
 export const indexAfterChange = (before: Track[], index: number, after: Track[]): number =>

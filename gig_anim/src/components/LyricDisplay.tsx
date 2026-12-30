@@ -34,7 +34,7 @@ import FilingsAnimation from './FilingsAnimation';
 import ScatterAnimation from './ScatterAnimation';
 import LayerAnimation from './LayerAnimation';
 import { pictureOf } from '../pictures';
-import { followsSong } from '../hooks/useSongTimeline';
+import { ShownTrack, followsSong } from '../hooks/useSongTimeline';
 
 import '../vendor/khoshnus/style.css'
 
@@ -174,7 +174,9 @@ export const LyricDisplay: React.FC<LyricDisplayProps> = ({ performanceData, cur
                     exit={{ opacity: 0 }}
                     transition={{ duration: 0.5 }}
                 >
-                    <AnimationGuard key={currentTrack.animationType}>{renderAnimation()}</AnimationGuard>
+                    <ShownTrack.Provider value={currentTrack}>
+                        <AnimationGuard key={currentTrack.animationType}>{renderAnimation()}</AnimationGuard>
+                    </ShownTrack.Provider>
                 </motion.div>
             </AnimatePresence>
         </div>

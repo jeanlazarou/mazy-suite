@@ -3,7 +3,7 @@ import { Lyric, Track } from '../src/types';
 import { gridCells } from '../src/utils/gridCells';
 import { toHSL } from '../src/utils/hsl';
 import { parseSRT } from '../src/utils/lyricsUtils';
-import { findTrackIndex, indexAfterChange, readPerformance } from '../src/utils/performance';
+import { findTrackIndex, indexAfterChange, isSameTrack, readPerformance } from '../src/utils/performance';
 
 const track = (title: string, url = `/live/${title}.mp3`) => ({ id: url, url, title }) as Track;
 
@@ -49,6 +49,12 @@ describe('the current track', () => {
     expect(findTrackIndex(tracks, { url: '/live/Three.mp3', title: 'other' })).toBe(2);
     expect(findTrackIndex(tracks, { url: '/studio/two.mp3', title: 'two' })).toBe(1);
     expect(findTrackIndex(tracks, { url: '/x.mp3', title: 'Four' })).toBe(-1);
+  });
+
+  it('is recognised on its own the same way', () => {
+    expect(isSameTrack(tracks[2], { url: '/live/Three.mp3', title: 'other' })).toBe(true);
+    expect(isSameTrack(tracks[1], { url: '/studio/two.mp3', title: 'two' })).toBe(true);
+    expect(isSameTrack(tracks[0], { url: '/studio/two.mp3', title: 'two' })).toBe(false);
   });
 
   it('stays the same when the list changes, else is the first', () => {
