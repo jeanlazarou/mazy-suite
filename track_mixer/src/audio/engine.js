@@ -49,9 +49,12 @@ class AudioEngine {
     this.peakCache.clear();
   }
 
+  // Of the tracks in the mix: a removed one keeps its buffer, for undo.
   duration() {
     let d = 0;
-    for (const b of this.buffers.values()) d = Math.max(d, b.duration);
+    for (const { id } of this.getModel().tracks) {
+      d = Math.max(d, this.buffers.get(id)?.duration ?? 0);
+    }
     return d;
   }
 
@@ -186,8 +189,13 @@ class AudioEngine {
   }
 
   // Any model edit while playing: rebuild curves, restart at current position.
+  // The mix may have become shorter than that position.
   modelChanged() {
-    if (this.playing) this.startSources(this.getPosition());
+    const position = this.getPosition();
+    const total = this.duration();
+    if (!this.playing) this.offset = Math.min(position, total);
+    else if (position < total) this.startSources(position);
+    else this.onEnded();
   }
 
   // EQ slider moves adjust the running filters directly — no source restart.

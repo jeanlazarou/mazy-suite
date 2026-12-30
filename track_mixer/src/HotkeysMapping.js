@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useMixStore, MASTER_ID } from './state/store';
+import { useMixStore } from './state/store';
 import { togglePlay } from './actions/toggle_play';
 import { toggleBypass } from './actions/toggle_bypass';
 import { toggleVersion } from './actions/toggle_version';
@@ -21,7 +21,7 @@ import { OPEN_FILES_INPUT_ID } from './components/Transport';
 // S/M act on the hovered track, falling back to the selected region's track.
 const targetTrackId = (s) => {
   const id = s.hoveredTrackId ?? s.selection?.laneId;
-  return id && id !== MASTER_ID ? id : null;
+  return s.tracks.some((t) => t.id === id) ? id : null;
 };
 
 export const processHotkeys = (e) => {

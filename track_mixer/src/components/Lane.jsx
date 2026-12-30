@@ -221,6 +221,8 @@ export default function Lane({ laneId, kind = 'track' }) {
     tapRef.current = null;
     const capture = () => canvasRef.current.setPointerCapture(e.pointerId);
     const editPan = panMode && isTrack;
+    // on what is there already: a plain click selects it, a drag is one undo step
+    const pressedAt = { x: e.clientX, y: e.clientY };
 
     if (editPan) { // pan mode: point drag / add on the pan line, else seek
       for (const p of laneNow.pan ?? []) {
@@ -230,8 +232,7 @@ export default function Lane({ laneId, kind = 'track' }) {
             return;
           }
           selectPoint(laneId, p.id, 'pan');
-          recordHistory();
-          dragRef.current = { type: 'point', id: p.id, curve: 'pan' };
+          dragRef.current = { type: 'point', id: p.id, curve: 'pan', pressedAt };
           capture();
           return;
         }
@@ -264,8 +265,7 @@ export default function Lane({ laneId, kind = 'track' }) {
           return;
         }
         selectPoint(laneId, p.id, 'env');
-        recordHistory(); // one undo step per drag gesture
-        dragRef.current = { type: 'point', id: p.id, curve: 'env' };
+        dragRef.current = { type: 'point', id: p.id, curve: 'env', pressedAt };
         capture();
         return;
       }
@@ -277,8 +277,9 @@ export default function Lane({ laneId, kind = 'track' }) {
         const dEnd = Math.abs(t - r.end);
         if (Math.min(dStart, dEnd) < tol) {
           selectRegion(laneId, r.id);
-          recordHistory(); // one undo step per resize gesture
-          dragRef.current = { type: 'region-edge', id: r.id, edge: dStart <= dEnd ? 'start' : 'end' };
+          dragRef.current = {
+            type: 'region-edge', id: r.id, edge: dStart <= dEnd ? 'start' : 'end', pressedAt,
+          };
           capture();
           return;
         }
@@ -306,6 +307,11 @@ export default function Lane({ laneId, kind = 'track' }) {
   const onPointerMove = (e) => {
     const drag = dragRef.current;
     if (!drag) return;
+    if (drag.pressedAt) { // not moved yet
+      if (e.clientX === drag.pressedAt.x && e.clientY === drag.pressedAt.y) return;
+      recordHistory();
+      drag.pressedAt = null;
+    }
     const s = useMixStore.getState();
     const laneNow = getLane(s, laneId);
     const totalNow = selectTotalDuration(s);
@@ -331,6 +337,7 @@ export default function Lane({ laneId, kind = 'track' }) {
     const drag = dragRef.current;
     if (!drag) return;
     dragRef.current = null;
+    if (drag.pressedAt) return;
     if (drag.type === 'region-new') {
       const laneNow = getLane(useMixStore.getState(), laneId);
       const r = laneNow.regions.find((x) => x.id === drag.id);

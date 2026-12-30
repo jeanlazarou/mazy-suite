@@ -8,10 +8,10 @@ import { showToast } from './show_toast';
 // suite save mix.json next to their stems (via the suite bridge); ad hoc
 // sessions and shared songs download it instead.
 export const saveMix = async () => {
-  const { tracks, groups, master, song, markersSource } = useMixStore.getState();
+  const { tracks, groups, master, song, markersSource, shared } = useMixStore.getState();
   const doc = serializeMix({ tracks, groups, master, song, markersSource });
   const json = JSON.stringify(doc, null, 2) + '\n';
-  if (song?.album) {
+  if (song?.album && !shared) {
     const ok = await putDataFile(`${songDir(song)}/mix.json`, json, 'application/json');
     if (ok) {
       showToast(`Saved ${songDir(song)}/mix.json`);

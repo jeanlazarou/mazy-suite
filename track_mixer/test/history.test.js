@@ -15,6 +15,8 @@ import { removeTrack } from '../src/actions/remove_track';
 import { toggleRegionEnabled } from '../src/actions/toggle_region_enabled';
 import { deleteSelection } from '../src/actions/delete_selection';
 import { addMuteRegion } from '../src/actions/add_mute_region';
+import { selectPoint } from '../src/actions/select_point';
+import { processHotkeys } from '../src/HotkeysMapping';
 
 const masterEnv = () => useMixStore.getState().master.env;
 
@@ -160,6 +162,17 @@ describe('undo/redo', () => {
     addMuteRegion('t1', 1, 2);
     removeTrack('t1');
     expect(useMixStore.getState().selection).toBeNull();
+  });
+
+  it('S and M leave a selected group alone', () => {
+    const gid = createGroup('Rhythm');
+    const pid = addEnvPoint(gid, 2, 0.5);
+    selectPoint(gid, pid);
+    const before = useMixStore.getState();
+    for (const key of ['s', 'm']) processHotkeys({ key, target: { tagName: 'BODY' } });
+    const after = useMixStore.getState();
+    expect(after.groups).toBe(before.groups);
+    expect(after.past).toBe(before.past);
   });
 
   it('region type cycles mute → fade-in → fade-out → mute, undoably', () => {
