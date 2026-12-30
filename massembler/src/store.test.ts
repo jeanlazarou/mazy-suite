@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { history, useStore } from './store';
 import { MockContext, last } from './test/mockAudio';
+import { pasteAtPlayhead } from './utils/arrangeCommands';
 import { AudioClip, AudioFile, Track, TrackClip } from './types';
 
 const clip = (id: string): AudioClip => ({
@@ -120,6 +121,19 @@ describe('editing the selected clips', () => {
     expect(s().pasteAt(1)).toBe(true); // just after it is fine
   });
 
+  it('says why a paste is refused', () => {
+    const paste = (at: number) => {
+      s().setPlaybackState({ currentTime: at });
+      pasteAtPlayhead();
+      return last(s().toasts)?.message;
+    };
+    select('tc-3');
+    s().copySelected();
+    expect(paste(4.5)).toMatch(/overlap/);
+    s().removeClip('C');
+    expect(paste(20)).toMatch(/no longer exists/);
+  });
+
   it('duplicates straight after the selection, again and again', () => {
     select('tc-4');
     expect(s().duplicateSelected()).toBe(true);
@@ -223,6 +237,13 @@ describe('loading a project', () => {
     expect(find('tc-2')?.linkId).toBe('link-1');
   });
 
+  it('empties the clipboard', () => {
+    s().setSelectedTrackClip({ trackId: 'track-2', trackClipId: 'tc-4' });
+    s().copySelected();
+    loadProject();
+    expect(s().clipboard).toEqual([]);
+  });
+
   it('starts a fresh undo history', () => {
     s().addTrack();
     expect(history.canUndo()).toBe(true);
@@ -263,6 +284,26 @@ describe('tracks', () => {
     s().moveTrack('track-1', 0);
     s().moveTrack('no-such-track', 1);
     expect(s().tracks).toBe(before);
+  });
+
+  it('unlink a partner left on its own when removed, and drop their clips from the selection', () => {
+    s().linkTrackClips([
+      { trackId: 'track-1', trackClipId: 'tc-1' },
+      { trackId: 'track-2', trackClipId: 'tc-4' },
+    ]); // tc-1, tc-2 and tc-4
+    s().removeTrackClipGroup('track-1', 'tc-3'); // and its partners
+    s().unlinkTrackClips([{ trackId: 'track-1', trackClipId: 'tc-2' }]);
+    s().setSelectedTrackClip({ trackId: 'track-1', trackClipId: 'tc-2' });
+    s().toggleTrackClipSelection({ trackId: 'track-2', trackClipId: 'tc-4' });
+
+    s().removeTrack('track-2');
+    expect(find('tc-1')?.linkId).toBeUndefined();
+    expect(s().selectedTrackClips).toEqual([{ trackId: 'track-1', trackClipId: 'tc-2' }]);
+    expect(s().selectedTrackClip).toEqual({ trackId: 'track-1', trackClipId: 'tc-2' });
+
+    s().undo();
+    expect(find('tc-4')?.linkId).toBe(find('tc-1')?.linkId);
+    expect(find('tc-1')?.linkId).toBeDefined();
   });
 });
 

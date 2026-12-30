@@ -43,8 +43,17 @@ export function copySelection(): boolean {
 
 /** Paste the copied clips at the playhead (⌘V). */
 export function pasteAtPlayhead() {
-  if (store().clipboard.length === 0) {
+  const { clipboard, tracks, clips } = store();
+  if (clipboard.length === 0) {
     store().showToast(`Nothing copied yet: select clips and press ${shortcutLabel('C')}`, 'info');
+    return;
+  }
+  const missing = clipboard.some(
+    ({ trackId, trackClip }) =>
+      !tracks.some((t) => t.id === trackId) || !clips.some((c) => c.id === trackClip.clipId)
+  );
+  if (missing) {
+    store().showToast("Can't paste: a copied clip, or its track, no longer exists", 'warning');
     return;
   }
   if (!store().pasteAt(store().playbackState.currentTime)) {

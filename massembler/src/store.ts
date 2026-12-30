@@ -274,10 +274,14 @@ export const useStore = create<AppState>((set, get) => ({
         },
       ],
     })),
-  removeTrack: (id) =>
-    set((state) => ({
-      tracks: state.tracks.filter((t) => t.id !== id),
-    })),
+  removeTrack: (id) => {
+    const { tracks, selectedTrackClips } = get();
+    const doomed = new Set(tracks.find((t) => t.id === id)?.clips.map((tc) => tc.id));
+    set({
+      tracks: removeTrackClips(tracks, (tc) => doomed.has(tc.id)).filter((t) => t.id !== id),
+      ...selecting(selectedTrackClips.filter((ref) => ref.trackId !== id)),
+    });
+  },
   moveTrack: (id, toIndex) => {
     const { tracks } = get();
     const from = tracks.findIndex((t) => t.id === id);
@@ -657,6 +661,7 @@ export const useStore = create<AppState>((set, get) => ({
       pixelsPerSecond,
       projectName,
       masterVolume,
+      clipboard: [],
       // Ids are reused across projects, so a leftover selection would point
       // at whatever clip inherits its id here.
       selectedTrackClip: null,
