@@ -1029,15 +1029,6 @@ function blendClause(blend, included) {
   const parts = [...blend.mode !== "override" ? [`_: ${blend.mode}`] : [], ...entries.map(([name, mode]) => `${name}: ${mode}`)];
   return ` blend: {${parts.join(", ")}}`;
 }
-function conditionNames(layers) {
-  const names = /* @__PURE__ */ new Set();
-  for (const l of layers) {
-    if (!l.enabled || !l.condition || l.name === "core") continue;
-    const code = l.condition.replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, "");
-    for (const m of code.matchAll(/[A-Za-z_]\w*/g)) names.add(m[0]);
-  }
-  return names;
-}
 function layerEntry(layer) {
   const condition = layer.name !== "core" ? layer.condition?.replace(/\s*\n\s*/g, " ").trim() : "";
   return condition ? `${layer.name} if ${condition}` : layer.name;
@@ -1124,13 +1115,11 @@ function readProgram(source) {
   return projectFromSplit(split);
 }
 const describe = (issues, program, layers) => issues.map((issue) => [describeLocation(locateIssue(issue, program), layers), issue.message].filter(Boolean).join("  ")).join("\n");
-function prepare(project, layers, vars, given = {}) {
+function prepare(project, layers, vars) {
   const program = buildProgram(layers, project.mainCode, project.blend);
-  const names = conditionNames(layers);
-  const set = { ...Object.fromEntries(Object.entries(vars).filter(([v]) => names.has(v))), ...given };
   const run = (options = {}) => {
     const { t = 0, ...app } = options;
-    return completeRun(callInterpreter("executeLayer", program.source, JSON.stringify({ ...app, vars: program.usesScene ? { ...set, t } : set })));
+    return completeRun(callInterpreter("executeLayer", program.source, JSON.stringify({ ...app, vars: program.usesScene ? { ...vars, t } : vars })));
   };
   return { program, run, describe: (issues) => describe(issues, program, layers) };
 }
@@ -1170,7 +1159,7 @@ function playPicture(box, source, options = {}) {
   const project = readProgram(source);
   const prepareWith = (data) => {
     const filled = withData(project, data);
-    return prepare(filled.project, filled.project.layers, {}, filled.given);
+    return prepare(filled.project, filled.project.layers, filled.given);
   };
   let current = prepareWith(options.data ?? {});
   const frame = document.createElement("div");
