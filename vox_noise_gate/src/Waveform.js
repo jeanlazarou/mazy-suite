@@ -232,6 +232,8 @@ export const audioState = atom("stopped");
 
 export const audioPosition = atom(0);
 
+const loopStart = (region) => Math.max(0, region.start - LOOP_CONTEXT);
+
 export function Waveform() {
   const recording = useAtomValue(currentRecording);
   const analysis = useAtomValue(levelAnalysis);
@@ -259,9 +261,7 @@ export function Waveform() {
         if (region && get(audioState) === "playing") {
           const engine = get(audioEngine);
 
-          if (time > region.end + LOOP_CONTEXT) {
-            engine.seekTo(Math.max(0, region.start - LOOP_CONTEXT));
-          }
+          if (time > region.end + LOOP_CONTEXT) engine.seekTo(loopStart(region));
         }
       },
       []
@@ -270,8 +270,18 @@ export function Waveform() {
 
   const onFinish = useAtomCallback(
     useCallback((get, set) => {
+      const engine = get(audioEngine);
+      const region = get(activeRegion);
+
+      // too near the end for onTimeUpdate to loop it
+      if (region) {
+        engine.seekTo(loopStart(region));
+        engine.playPause();
+        return;
+      }
+
       set(audioState, "stopped");
-      get(audioEngine).seekTo(0);
+      engine.seekTo(0);
       set(audioPosition, 0);
     }, [])
   );

@@ -196,6 +196,26 @@ describe("stepping through regions", () => {
   });
 });
 
+describe("ids of the pieces", () => {
+  const draw = (edits, start, end) => acceptRegion(edits, { origin: "new", start, end, original: null }).edits;
+
+  it("stay apart when a keep zone is cut several times", () => {
+    let edits = deleteRegion(NO_EDITS, { start: 10, end: 20 });
+
+    edits = draw(edits, 16, 17);
+    edits = draw(edits, 12, 13);
+
+    expect(edits.keeps.map(({ start, end }) => [start, end])).toEqual([[10, 12], [13, 16], [17, 20]]);
+
+    const ids = [...edits.keeps, ...edits.manual].map((r) => r.id);
+
+    expect(new Set(ids).size).toBe(5);
+
+    // so that each can be removed alone
+    expect(removeKeep(edits, edits.keeps[1].id).keeps).toHaveLength(2);
+  });
+});
+
 describe("fades of a region's own", () => {
   const own = { fadeOut: 80, fadeIn: 5 };
 
@@ -219,7 +239,7 @@ describe("fades of a region's own", () => {
 
     expect(manual).toEqual([
       { id: "manual-1", start: 1, end: 1.5, fadeOut: 80 },
-      { id: "manual-1b", start: 2, end: 3, fadeIn: 5 },
+      { id: "manual-2", start: 2, end: 3, fadeIn: 5 },
     ]);
   });
 

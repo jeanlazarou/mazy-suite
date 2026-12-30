@@ -104,6 +104,16 @@ export function combineRegions(detected, edits) {
 
 const newId = (edits, kind) => `${kind}-${edits.next}`;
 
+// The ranges without the part in hole. One cut in two keeps its id on the
+// left, the right part gets a new one
+function cutOut(ranges, hole, kind, next) {
+  const cut = ranges.flatMap((r) =>
+    subtract(r, [hole]).map((p, i) => ({ id: i ? `${kind}-${next++}` : r.id, ...p }))
+  );
+
+  return { ranges: cut, next };
+}
+
 function addKeeps(keeps, ranges, edits) {
   let next = edits.next;
 
@@ -124,11 +134,7 @@ export function acceptRegion(edits, region) {
   const manual = mergeOverlapping([...others, range]);
 
   // muting a range takes it out of the keep zones
-  let keeps = edits.keeps.flatMap((k) =>
-    subtract(k, [range]).map((p, i) => ({ id: i ? `${k.id}b` : k.id, ...p }))
-  );
-
-  let next = edits.next + 1;
+  let { ranges: keeps, next } = cutOut(edits.keeps, range, "keep", edits.next + 1);
 
   if (region.original) {
     const given = subtract(region.original, [range]);
@@ -145,13 +151,10 @@ export function acceptRegion(edits, region) {
 
 // A region deleted: its range is no longer muted, even by the gate
 export function deleteRegion(edits, region) {
-  const manual = edits.manual.flatMap((m) =>
-    subtract(m, [region]).map((p, i) => ({ id: i ? `${m.id}b` : m.id, ...p }))
-  );
+  const manual = cutOut(edits.manual, region, "manual", edits.next);
+  const { keeps, next } = addKeeps(edits.keeps, [region], manual);
 
-  const { keeps, next } = addKeeps(edits.keeps, [region], edits);
-
-  return { manual, keeps, next };
+  return { manual: manual.ranges, keeps, next };
 }
 
 export function removeKeep(edits, id) {
@@ -164,20 +167,16 @@ export const MIN_SPLIT = 0.05;
 export function splitRegion(edits, region, time) {
   if (time - region.start < MIN_SPLIT || region.end - time < MIN_SPLIT) return edits;
 
-  const manual = edits.manual.flatMap((m) =>
-    subtract(m, [region]).map((p, i) => ({ id: i ? `${m.id}b` : m.id, ...p }))
-  );
-  const keeps = edits.keeps.flatMap((k) =>
-    subtract(k, [region]).map((p, i) => ({ id: i ? `${k.id}b` : k.id, ...p }))
-  );
+  const manual = cutOut(edits.manual, region, "manual", edits.next + 2);
+  const keeps = cutOut(edits.keeps, region, "keep", manual.next);
 
   const first = { id: `manual-${edits.next}`, start: region.start, end: time, ...fadeOutOf(region) };
   const second = { id: `manual-${edits.next + 1}`, start: time, end: region.end, ...fadeInOf(region) };
 
   return {
-    manual: [...manual, first, second].sort(byStart),
-    keeps,
-    next: edits.next + 2,
+    manual: [...manual.ranges, first, second].sort(byStart),
+    keeps: keeps.ranges,
+    next: keeps.next,
   };
 }
 
