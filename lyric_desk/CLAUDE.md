@@ -16,7 +16,8 @@ rewrites `src/text/exceptions.txt`; run it after any change to `src/text/rule.ts
   `analyse.ts` and its worker. `recorder.ts` (microphone), `passes.ts` (which
   loop pass is which stretch of the recording), `delay.ts` (measuring the delay),
   `sounds.ts` (the open song's takes in memory), `wav.ts`,
-  `reverb.ts`. The clock, passes, delay, WAV and reverb files are pure maths,
+  `reverb.ts` (the sound of a room), `effects.ts` (a take's reverb and echo as audio
+  nodes; its settings and presets are in `src/model/effects.ts`). The clock, passes, delay, WAV and reverb files are pure maths,
   tested without a browser.
 - `src/export/`: the `lyrics.md` entry and the draft SRT, pure.
 - `src/storage/`: IndexedDB, autosave, `.desk` files.
@@ -34,7 +35,10 @@ rewrites `src/text/exceptions.txt`; run it after any change to `src/text/rule.ts
 - **Voice and song share one clock.** The microphone runs in the player's own
   `AudioContext`; a second context would drift. What is heard at clock time t is
   captured at t + the delay.
-- Reverb is for listening only: stored takes and exported WAVs stay dry.
+- Effects are for listening only: stored takes and exported WAVs stay dry.
+- Each take has its `effects`. Takes with the same ones share an `EffectsChain`, and a
+  chain whose take changes is kept and glides (`matchChains`), so that moving a slider
+  never restarts the voice.
 - **Sections with the same `shared` have the same line ids in the same order.**
   Words are changed through `changeLines()`, which keeps them in step; times
   (`at`) and lines with `own` belong to one section. Cutting or joining sections

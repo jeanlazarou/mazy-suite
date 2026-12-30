@@ -83,9 +83,7 @@ takes appear under the words:
   them, but dry and at full level. It starts where the song starts.
 - Each take is **normalized**, as you would in a DAW: a quiet voice comes out as
   loud as a strong one. *Voice volume* sets it against the music.
-- **Reverb** puts the takes in a room while you listen. Only there: the takes and
-  the WAV files stay dry. Set it to nothing if your microphone already
-  comes in with reverb.
+- **Effects** opens the reverb and the echo of that take. See below.
 - **More** has the timing (10 ms at a time), the words as they were sung, and *Save
   WAV* for this take alone. That file starts where the song starts too, so it lines
   up in a DAW.
@@ -100,6 +98,24 @@ takes appear under the words:
   sound is erased only by *Empty*. `Ctrl+Z` is for words and doesn't touch takes.
 
 A part is marked as sung on the map once one of its takes is kept.
+
+### Reverb and echo
+
+Each take has its own, so a verse can be close and dry and a chorus wide. Turn them
+while the take plays: the voice goes on, and you hear the change at once.
+
+- **Sound** starts from a ready-made one, from *Small room* to *Dub*, or takes over the
+  effects of another take. *None* is for a microphone that already comes in with reverb.
+- **Reverb:** amount, length, pre-delay (more keeps the words clear), brightness, and a
+  low cut that keeps it from muddying the song.
+- **Echo:** its time is a note, which follows the tempo of the song, or set by hand. Then
+  how much of it repeats, how dark it gets, and how far it goes from side to side.
+- **Use on all takes** of the part or of the song copies the effects there.
+- **A new take starts with the effects you set last**, so you hear the next try the same way.
+- `E`, or *Effects* above the takes, turns them all off and on to compare.
+
+You hear them on the takes, not while you sing. They are never in the WAV files, which
+stay dry for the DAW: the panel shows seconds, milliseconds and hertz to set there.
 
 ## Taking the words out
 

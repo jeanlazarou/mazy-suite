@@ -1,3 +1,5 @@
+import type { Note } from './effects.ts'
+
 /** Beats of a song, and which of them start a bar. */
 export interface Grid {
   /** Beat times in seconds, rising. */
@@ -59,6 +61,17 @@ export interface View {
   position: number
 }
 
+/** How a take is heard; never part of its sound. Levels are against the voice, 1 being as loud. */
+export interface Effects {
+  /** `decay` and `preDelay` in seconds, `tone` and `lowCut` in Hz. */
+  reverb: { level: number; decay: number; preDelay: number; tone: number; lowCut: number }
+  /**
+   * `note` follows the tempo; null for `time`, in seconds. `feedback` is what is
+   * left of one echo in the next, `width` how far they go from side to side.
+   */
+  echo: { level: number; note: Note | null; time: number; feedback: number; tone: number; width: number }
+}
+
 /**
  * A recording of the voice over a stretch of the song. All its times are song
  * times, so correcting the map never moves it.
@@ -79,6 +92,7 @@ export interface Take {
   cuts: Loop[]
   /** Moved by hand against the song, in seconds; positive is later. */
   nudge: number
+  effects: Effects
   /** Whether the recording delay had been measured, or was only estimated. */
   measured: boolean
   /** The lines as they were when it was sung. */
@@ -89,7 +103,7 @@ export interface Take {
 }
 
 export interface Song {
-  format: 4
+  format: 5
   id: string
   title: string
   authors: string

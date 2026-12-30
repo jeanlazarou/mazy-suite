@@ -1,12 +1,15 @@
 import { create } from 'zustand'
-import type { Loop, Song, Take, View } from './model/types.ts'
+import { DEFAULT_EFFECTS } from './model/effects.ts'
+import type { Effects, Loop, Song, Take, View } from './model/types.ts'
 import type { Corrections } from './text/syllables.ts'
 
 const UNDO_STEPS = 200
 /** Edits to the same thing closer together than this are one undo step. */
 const SAME_EDIT_MS = 1500
 const CORRECTIONS_KEY = 'lyric_desk.syllables'
+/** The one amount there was before each take had its effects: read, never written. */
 const REVERB_KEY = 'lyric_desk.reverb'
+const EFFECTS_KEY = 'lyric_desk.effects'
 const AUTHORS_KEY = 'lyric_desk.authors'
 
 export interface State {
@@ -23,8 +26,10 @@ export interface State {
   /** Kept takes are heard with the song. */
   voiceOn: boolean
   voiceVolume: number
-  /** 0 to 1, on the takes as heard here; never on what is stored or saved. */
-  reverb: number
+  /** Off to hear the takes as recorded. */
+  effectsOn: boolean
+  /** Those the next take will have: the last ones set. */
+  effects: Effects
   /** Off to hear the voice alone. */
   musicOn: boolean
   /** The one take being listened to, and the stretch it goes round. */
@@ -50,12 +55,24 @@ function readCorrections(): Corrections {
   }
 }
 
-function readReverb(): number {
+/** What takes were heard with before they had their own effects. */
+export function oldEffects(): Effects {
   try {
-    const amount = Number(localStorage.getItem(REVERB_KEY) ?? 0.3)
-    return amount >= 0 && amount <= 1 ? amount : 0.3
+    const level = Number(localStorage.getItem(REVERB_KEY) ?? NaN)
+    if (level >= 0 && level <= 1) return { ...DEFAULT_EFFECTS, reverb: { ...DEFAULT_EFFECTS.reverb, level } }
   } catch {
-    return 0.3
+    // no storage: there was nothing to remember
+  }
+  return DEFAULT_EFFECTS
+}
+
+/** The last ones set in any song. */
+export function rememberedEffects(): Effects {
+  try {
+    const { reverb, echo } = JSON.parse(localStorage.getItem(EFFECTS_KEY) ?? '')
+    return { reverb: { ...DEFAULT_EFFECTS.reverb, ...reverb }, echo: { ...DEFAULT_EFFECTS.echo, ...echo } }
+  } catch {
+    return oldEffects()
   }
 }
 
@@ -70,7 +87,8 @@ export const useStore = create<State>()(() => ({
   volume: 1,
   voiceOn: true,
   voiceVolume: 1,
-  reverb: readReverb(),
+  effectsOn: true,
+  effects: rememberedEffects(),
   musicOn: true,
   audition: null,
   recording: null,
@@ -161,12 +179,12 @@ export function correctSyllables(corrections: Corrections) {
   }
 }
 
-export function rememberReverb(reverb: number) {
-  useStore.setState({ reverb })
+export function rememberEffects(effects: Effects) {
+  useStore.setState({ effects })
   try {
-    localStorage.setItem(REVERB_KEY, String(reverb))
+    localStorage.setItem(EFFECTS_KEY, JSON.stringify(effects))
   } catch {
-    // no storage: it lasts until the page closes
+    // no storage: they last until the page closes
   }
 }
 

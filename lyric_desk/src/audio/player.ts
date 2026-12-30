@@ -6,9 +6,9 @@
  * scheduled a little ahead of the audio clock.
  */
 import { beatPlaces } from '../model/grid.ts'
-import type { Grid, Loop } from '../model/types.ts'
+import type { Effects, Grid, Loop } from '../model/types.ts'
 import { positionAt, stretchesBetween, type Run } from './clock.ts'
-import { impulse } from './reverb.ts'
+import { EffectsChain, matchChains } from './effects.ts'
 
 /** Longer than the one second a hidden tab may sleep between two timers. */
 const AHEAD_S = 1.3
@@ -24,6 +24,8 @@ export interface Voice {
   buffer: AudioBuffer
   /** Song time of the buffer's first sample. */
   offset: number
+  /** With the echo in seconds, not in notes. */
+  effects: Effects
 }
 
 let context: AudioContext | null = null
@@ -43,8 +45,11 @@ export class Player {
   private clicks: AudioNode | null = null
   private countIn: AudioNode | null = null
   private voiceOutput: GainNode | null = null
-  private reverbOutput: GainNode | null = null
-  private voiceBus: GainNode | null = null
+  /** One for each of the settings in use, which many takes may share. */
+  private chains: { key: string; chain: EffectsChain }[] = []
+  /** What each voice goes through. */
+  private routes = new Map<Voice, EffectsChain>()
+  private voiceBuses = new Map<EffectsChain, GainNode>()
   private voices: Voice[] = []
   private run: Run | null = null
   private resting = 0
@@ -55,7 +60,6 @@ export class Player {
   private volume = 1
   private clickOn = false
   private voiceVolume = 1
-  private reverb = 0
   private musicOn = true
 
   get currentRun(): Run | null {
@@ -79,7 +83,7 @@ export class Player {
     this.resting = 0
     this.loop = null
     this.beats = []
-    this.voices = []
+    this.setVoices([])
   }
 
   play() {
@@ -120,12 +124,10 @@ export class Player {
       this.clickOutput.connect(mix)
       this.voiceOutput = ctx.createGain()
       this.voiceOutput.connect(mix)
-      this.reverbOutput = ctx.createGain()
-      this.voiceOutput.connect(this.room(ctx)).connect(this.reverbOutput).connect(mix)
       this.setVolume(this.volume)
       this.setClick(this.clickOn)
       this.setVoiceVolume(this.voiceVolume)
-      this.setReverb(this.reverb)
+      this.route()
     }
     start()
     this.timer = setInterval(() => this.schedule(), TICK_MS)
@@ -172,8 +174,24 @@ export class Player {
 
   /** What is to be sung over the song, never two at once. */
   setVoices(voices: Voice[]) {
+    const before = this.voices.map((voice) => ({ voice, chain: this.routes.get(voice) }))
     this.voices = voices
+    this.route()
     if (!this.run) return
+    // A slider being moved must not interrupt the voice it is heard on.
+    const goesOn =
+      voices.length === before.length &&
+      voices.every((voice, i) => {
+        const old = before[i]
+        return (
+          voice.buffer === old.voice.buffer &&
+          voice.start === old.voice.start &&
+          voice.end === old.voice.end &&
+          voice.offset === old.voice.offset &&
+          this.routes.get(voice) === old.chain
+        )
+      })
+    if (goesOn) return
     this.newVoices()
     this.plan(audioContext().currentTime + 0.01, this.scheduledUntil, { voices: true, begins: true })
   }
@@ -183,20 +201,22 @@ export class Player {
     if (this.voiceOutput) this.voiceOutput.gain.value = volume
   }
 
-  /** 0 for the voice as recorded, 1 for as much room as voice. */
-  setReverb(amount: number) {
-    this.reverb = amount
-    if (this.reverbOutput) this.reverbOutput.gain.value = amount
-  }
-
-  private room(ctx: AudioContext): AudioNode {
-    const sides = impulse(ctx.sampleRate)
-    const buffer = ctx.createBuffer(2, sides[0].length, ctx.sampleRate)
-    sides.forEach((samples, i) => buffer.copyToChannel(samples, i))
-    const room = ctx.createConvolver()
-    room.normalize = false
-    room.buffer = buffer
-    return room
+  /** Finds each voice the effects it asks for, and lets go of those not in use. */
+  private route() {
+    const output = this.voiceOutput
+    if (!output) return
+    const wanted = new Map(this.voices.map(({ effects }) => [JSON.stringify(effects), effects]))
+    const keys = [...wanted.keys()]
+    const found = matchChains(this.chains.map(({ key }) => key), keys)
+    const chains = keys.map((key, i) => {
+      const there = this.chains[found[i]]
+      if (!there) return { key, chain: new EffectsChain(audioContext(), output, wanted.get(key)!) }
+      if (there.key !== key) there.chain.set(wanted.get(key)!)
+      return { key, chain: there.chain }
+    })
+    this.chains.filter((_, i) => !found.includes(i)).forEach(({ chain }) => chain.close())
+    this.chains = chains
+    this.routes = new Map(this.voices.map((voice) => [voice, chains[keys.indexOf(JSON.stringify(voice.effects))].chain]))
   }
 
   setMusic(on: boolean) {
@@ -274,16 +294,19 @@ export class Player {
 
   private newVoices() {
     this.dropVoices()
-    this.voiceBus = audioContext().createGain()
-    this.voiceBus.connect(this.voiceOutput!)
+    for (const { chain } of this.chains) {
+      const bus = audioContext().createGain()
+      bus.connect(chain.input)
+      this.voiceBuses.set(chain, bus)
+    }
   }
 
   private dropVoices() {
-    const bus = this.voiceBus
-    this.voiceBus = null
-    if (!bus) return
-    bus.gain.setTargetAtTime(0, audioContext().currentTime, FADE_S / 2)
-    setTimeout(() => bus.disconnect(), 100)
+    for (const bus of this.voiceBuses.values()) {
+      bus.gain.setTargetAtTime(0, audioContext().currentTime, FADE_S / 2)
+      setTimeout(() => bus.disconnect(), 100)
+    }
+    this.voiceBuses.clear()
   }
 
   private schedule() {
@@ -330,7 +353,7 @@ export class Player {
     gain.gain.linearRampToValueAtTime(1, at + FADE_S)
     gain.gain.setValueAtTime(1, at + length - FADE_S)
     gain.gain.linearRampToValueAtTime(0, at + length)
-    source.connect(gain).connect(this.voiceBus!)
+    source.connect(gain).connect(this.voiceBuses.get(this.routes.get(voice)!)!)
     source.start(at, Math.max(0, from - voice.offset), length)
   }
 

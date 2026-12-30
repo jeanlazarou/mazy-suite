@@ -1,7 +1,8 @@
 /** What can be done to a song. Every function returns a new song and changes nothing. */
 import { barTimes, completeBeats, snapTo } from './grid.ts'
+import { DEFAULT_EFFECTS } from './effects.ts'
 import { isSung } from './takes.ts'
-import type { Grid, Line, Loop, Scrap, Section, Song, Take } from './types.ts'
+import type { Effects, Grid, Line, Loop, Scrap, Section, Song, Take } from './types.ts'
 
 /** Not crypto.randomUUID, which browsers only offer on https pages. */
 export const newId = () =>
@@ -31,7 +32,7 @@ export function dayOf(time: number): string {
 export function newSong(fileName: string, duration: number, now = Date.now()): Song {
   const section = newSection(0)
   return {
-    format: 4,
+    format: 5,
     id: newId(),
     title: fileName.replace(/\.[^.]+$/, ''),
     authors: '',
@@ -53,7 +54,7 @@ export function newSong(fileName: string, duration: number, now = Date.now()): S
 
 type OldLine = Pick<Line, 'id' | 'text' | 'at'> & Partial<Line>
 type OldSection = Omit<Section, 'shared' | 'lines'> & { shared?: string | null; lines: OldLine[] }
-type OldTake = Omit<Take, 'cuts'> & Partial<Pick<Take, 'cuts'>>
+type OldTake = Omit<Take, 'cuts' | 'effects'> & Partial<Pick<Take, 'cuts' | 'effects'>>
 type Added = 'date' | 'link' | 'original'
 type OldSong = Omit<Song, 'format' | 'sections' | 'takes' | Added> & {
   format: number
@@ -61,11 +62,11 @@ type OldSong = Omit<Song, 'format' | 'sections' | 'takes' | Added> & {
   takes?: OldTake[]
 } & Partial<Pick<Song, Added>>
 
-/** A song as any version stored it, in today's shape. */
-export const upgrade = (song: OldSong): Song => ({
+/** A song as any version stored it, in today's shape. `effects` is for takes from before they had their own. */
+export const upgrade = (song: OldSong, effects: Effects = DEFAULT_EFFECTS): Song => ({
   ...song,
-  format: 4,
-  takes: (song.takes ?? []).map((t) => ({ ...t, cuts: t.cuts ?? [] })),
+  format: 5,
+  takes: (song.takes ?? []).map((t) => ({ ...t, cuts: t.cuts ?? [], effects: t.effects ?? effects })),
   date: song.date ?? dayOf(song.createdAt),
   link: song.link ?? '',
   original: song.original ?? '',

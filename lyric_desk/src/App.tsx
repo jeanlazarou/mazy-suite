@@ -4,6 +4,7 @@ import {
   redoEdit,
   saveFile,
   setClick,
+  setEffectsOn,
   startCapture,
   stepBar,
   stepSection,
@@ -32,6 +33,7 @@ const KEYS: Record<string, () => void> = {
   c: () => setClick(!useStore.getState().clickOn),
   r: toggleRecording,
   v: () => setVoice(!useStore.getState().voiceOn),
+  e: () => setEffectsOn(!useStore.getState().effectsOn),
   ArrowLeft: () => stepBar(-1),
   ArrowRight: () => stepBar(1),
   ArrowUp: () => stepSection(-1),
@@ -77,6 +79,8 @@ export function App() {
       // A button reached with the keyboard keeps its own Space and Enter.
       if (event.target instanceof HTMLButtonElement && (key === ' ' || key === 'Enter')) return
       if (command || event.altKey) return
+      // The arrows set the effects finely.
+      if (key.startsWith('Arrow') && event.target instanceof HTMLInputElement && event.target.closest('.effects')) return
       if (key === '?') return setHelp((shown) => !shown)
       const action = KEYS[key]
       if (!action || (event.repeat && !key.startsWith('Arrow'))) return

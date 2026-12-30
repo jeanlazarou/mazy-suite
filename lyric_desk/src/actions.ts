@@ -20,12 +20,12 @@ import {
   splitSection,
 } from './model/song.ts'
 import { cutsOf, nextNumber, overlap, partsOf, piecesOf, soundOf, voiceSegments, withinPart, wordsUnder, type VoiceSegment } from './model/takes.ts'
-import type { Grid, Loop, Song, Take } from './model/types.ts'
+import type { Effects, Grid, Loop, Song, Take } from './model/types.ts'
 import { isRecording, refreshVoices, startRecording } from './record.ts'
 import { follow, flush } from './storage/autosave.ts'
 import { createSong, deleteSong, listSongs, readSong, writeAudio } from './storage/db.ts'
 import { download, EXTENSION, fileNameOf, packSong, unpackSong } from './storage/songFile.ts'
-import { amend, changeTakes, correctSyllables, edit, endEdit, redo, rememberReverb, say, setView, undo, useStore } from './store.ts'
+import { amend, changeTakes, correctSyllables, edit, endEdit, oldEffects, redo, rememberedEffects, rememberEffects, say, setView, undo, useStore } from './store.ts'
 
 const state = useStore.getState
 const set = useStore.setState
@@ -68,14 +68,16 @@ let opening = 0
 
 export async function openSong(id: string) {
   const mine = ++opening
-  const stored = await readSong(id)
+  const stored = await readSong(id, oldEffects())
   if (mine !== opening) return
   if (!stored) return refreshSongs()
+  // A song goes on with its own sound.
+  const effects = stored.song.takes.filter((t) => !t.deleted).pop()?.effects ?? rememberedEffects()
   follow(stored.song, stored.rev)
   holdSounds(stored.sounds)
   endEdit()
   player.load(null)
-  set({ song: stored.song, buffer: null, audio: 'loading', past: [], future: [], saved: 'saved', capture: null, analysing: null })
+  set({ song: stored.song, effects, buffer: null, audio: 'loading', past: [], future: [], saved: 'saved', capture: null, analysing: null })
   if (!stored.audio) return set({ audio: 'missing' })
   await loadAudio(stored.audio, mine)
 }
@@ -155,7 +157,7 @@ async function importAudio(file: File) {
 }
 
 async function importSong(file: File) {
-  const { song, corrections, sounds } = await unpackSong(file)
+  const { song, corrections, sounds } = await unpackSong(file, oldEffects())
   // Counts corrected here win over the file's.
   correctSyllables({ ...corrections, ...state().corrections })
   // Never over the song already here: it may hold newer words.
@@ -361,11 +363,15 @@ export function setVoiceVolume(voiceVolume: number) {
   set({ voiceVolume })
 }
 
-export function setReverb(reverb: number) {
-  player.setReverb(reverb)
-  rememberReverb(reverb)
+export function setEffectsOn(effectsOn: boolean) {
+  set({ effectsOn })
 }
-player.setReverb(state().reverb)
+
+/** Gives takes their effects, and the next ones to come the same. */
+export function setEffects(ids: string[], effects: Effects) {
+  rememberEffects(effects)
+  changeTakes((takes) => takes.map((t) => (ids.includes(t.id) ? { ...t, effects } : t)))
+}
 
 export function setMusic(musicOn: boolean) {
   player.setMusic(musicOn)
@@ -446,7 +452,7 @@ export async function addVoice(file: File, replaced?: Take) {
   const range = { start: heard.start, end: Math.min(heard.end, song.audio.duration) }
   const now = Date.now()
   const take: Take = {
-    ...(old ?? { range, keep: range, keptAt: now, measured: true, words: wordsUnder(song, range) }),
+    ...(old ?? { range, keep: range, keptAt: now, effects: state().effects, measured: true, words: wordsUnder(song, range) }),
     id: newId(),
     number: nextNumber(song.takes),
     start: first / rate,

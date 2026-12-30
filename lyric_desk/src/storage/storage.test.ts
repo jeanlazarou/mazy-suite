@@ -1,5 +1,6 @@
 import 'fake-indexeddb/auto'
 import { describe, expect, it } from 'vitest'
+import { DEFAULT_EFFECTS } from '../model/effects.ts'
 import { insertLines, newLine, newSong } from '../model/song.ts'
 import type { Song, Take } from '../model/types.ts'
 import { ConflictError, createSong, deleteSong, listSongs, readSong, writeSong } from './db.ts'
@@ -34,7 +35,7 @@ describe('songs in the browser', () => {
 })
 
 const take = (id: string, deleted = false): Take => ({
-  id, number: 1, start: 0, duration: 2, range: { start: 0, end: 2 }, keep: null, keptAt: 0, cuts: [], nudge: 0,
+  id, number: 1, start: 0, duration: 2, range: { start: 0, end: 2 }, keep: null, keptAt: 0, cuts: [], effects: DEFAULT_EFFECTS, nudge: 0,
   measured: true, words: [], createdAt: 1, deleted,
 })
 const sounds = new Map(['a', 'b'].map((id) => [id, new Blob([id])]))

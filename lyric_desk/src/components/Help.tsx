@@ -5,6 +5,7 @@ const KEYS: [string, string][] = [
   ['Shift + Enter', 'In the catch field: keep it as a loose scrap'],
   ['R', 'Record; again, or Space, to stop'],
   ['V', 'Kept takes heard or not'],
+  ['E', 'Effects on the takes heard or not'],
   ['L', 'Loop on or off'],
   ['C', 'Click on or off'],
   ['← →', 'Previous or next bar'],
@@ -51,6 +52,7 @@ export const Help = ({ onClose }: { onClose: () => void }) => (
       <p>Drag to loop a stretch; it follows the beats, unless you hold Alt. Click to go to a moment.</p>
       <h3>On a take</h3>
       <p>Drag to keep only that stretch. Shift+drag to silence one; More puts it back. Click to listen from there.</p>
+      <p>The arrows move an effects slider after a click on it.</p>
       <p>On a Mac, ⌘ works for Ctrl, except with Space.</p>
     </section>
   </div>

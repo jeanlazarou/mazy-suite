@@ -1,5 +1,6 @@
 /** Recording takes, and hearing them: the player, the microphone and the store together. */
 import { barTimes, tempoOf } from './model/grid.ts'
+import { inSong, muted } from './model/effects.ts'
 import { indexOfSection, newId } from './model/song.ts'
 import { nextNumber, partsUnder, piecesOf, soundOf, voiceSegments, withCut, wordsUnder } from './model/takes.ts'
 import type { Loop, Song, Take } from './model/types.ts'
@@ -135,6 +136,7 @@ function keepPass(pass: Pass) {
     keep: null,
     keptAt: 0,
     cuts: [],
+    effects: state().effects,
     nudge: 0,
     measured: session.measured,
     words: wordsUnder(song, pass.range),
@@ -200,7 +202,9 @@ export function refreshVoices() {
       const take = state().song?.takes.find((t) => t.id === takeId)
       if (!buffer || !take) return null
       const sound = soundOf(take)
-      return { buffer, offset: sound.start, start: Math.max(start, sound.start), end: Math.min(end, sound.end) }
+      const { song, effectsOn } = state()
+      const effects = inSong(effectsOn ? take.effects : muted(take.effects), song?.grid ? tempoOf(song.grid) : null)
+      return { buffer, offset: sound.start, start: Math.max(start, sound.start), end: Math.min(end, sound.end), effects }
     })
   ).then((voices) => {
     if (mine === refreshing) player.setVoices(voices.filter((voice) => voice !== null))
@@ -208,7 +212,16 @@ export function refreshVoices() {
 }
 
 useStore.subscribe((now, before) => {
-  if (now.song?.takes !== before.song?.takes || now.voiceOn !== before.voiceOn || now.audition !== before.audition) refreshVoices()
+  if (
+    now.song?.takes !== before.song?.takes ||
+    // The echo may follow the tempo.
+    now.song?.grid !== before.song?.grid ||
+    now.voiceOn !== before.voiceOn ||
+    now.effectsOn !== before.effectsOn ||
+    now.audition !== before.audition
+  ) {
+    refreshVoices()
+  }
 })
 
 window.addEventListener('beforeunload', (event) => {

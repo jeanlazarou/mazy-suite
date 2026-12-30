@@ -6,6 +6,7 @@ import { cutsOf, soundOf, wordsChanged } from '../model/takes.ts'
 import type { Loop, Take } from '../model/types.ts'
 import { changeTake, cutOut, keepStretch, putBack } from '../record.ts'
 import { useStore } from '../store.ts'
+import { EffectsPanel } from './EffectsPanel.tsx'
 import { clock } from './format.ts'
 import { startDrag, useCanvas, usePlayhead } from './hooks.ts'
 import { PickVoice } from './PickVoice.tsx'
@@ -17,13 +18,14 @@ const MIN_CUT = 0.02
 /** To the tenth of a second: cuts are short. */
 const tenths = (time: number) => `${clock(time)}.${Math.floor((time % 1) * 10)}`
 
-/** One take. `view` is the stretch of song all the rows show, so they line up. */
-export function TakeRow({ take, view }: { take: Take; view: Loop }) {
+/** One take. `view` is the stretch of song all the rows show, so they line up; `others` are those rows. */
+export function TakeRow({ take, view, others }: { take: Take; view: Loop; others: Take[] }) {
   const song = useStore((s) => s.song!)
   const heard = useStore((s) => s.audition?.takeId === take.id)
   const playing = useStore((s) => s.playing)
   const [buffer, setBuffer] = useState<AudioBuffer | null | undefined>(undefined)
   const [more, setMore] = useState(false)
+  const [tuning, setTuning] = useState(false)
   const [drawn, setDrawn] = useState<(Loop & { cut: boolean }) | null>(null)
   const area = useRef<HTMLDivElement>(null)
   const playhead = useRef<HTMLDivElement>(null)
@@ -101,12 +103,16 @@ export function TakeRow({ take, view }: { take: Take; view: Loop }) {
       <button aria-pressed={take.keep !== null} onClick={() => keepStretch(take.id, take.keep ? null : take.range)} aria-label={`Keep ${name}`}>
         {take.keep ? 'Kept' : 'Keep'}
       </button>
+      <button aria-expanded={tuning} onClick={() => setTuning(!tuning)} aria-label={`Effects of ${name}`}>
+        Effects
+      </button>
       <button className="plain" onClick={() => deleteTakes([take.id])} aria-label={`Delete ${name}`}>
         Delete
       </button>
       <button className="plain" aria-expanded={more} onClick={() => setMore(!more)} aria-label={`More for ${name}`}>
         {more ? 'Less' : 'More'}
       </button>
+      {tuning && <EffectsPanel take={take} inPart={others} />}
       {(changed || !take.measured) && !more && (
         <p className="take-notes">{[changed && 'The words have changed since.', !take.measured && 'Delay not measured.'].filter(Boolean).join(' ')}</p>
       )}

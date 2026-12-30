@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { addVoice, bringBack, deleteTakes, emptyDeleted, saveFile, saveKept, setMusic, setReverb, setVoice, setVoiceVolume } from '../actions.ts'
+import { addVoice, bringBack, deleteTakes, emptyDeleted, saveFile, saveKept, setEffectsOn, setMusic, setVoice, setVoiceVolume } from '../actions.ts'
 import { heldSounds } from '../audio/sounds.ts'
 import { sectionEnd, sectionTitle } from '../model/song.ts'
 import { homeOf, soundOf, takesOf, unfiledTakes, withinPart } from '../model/takes.ts'
@@ -65,7 +65,7 @@ export function Takes({ index }: { index: number }) {
   const song = useStore((s) => s.song!)
   const voiceOn = useStore((s) => s.voiceOn)
   const voiceVolume = useStore((s) => s.voiceVolume)
-  const reverb = useStore((s) => s.reverb)
+  const effectsOn = useStore((s) => s.effectsOn)
   const musicOn = useStore((s) => s.musicOn)
   const takes = takesOf(song, index)
   // Not the ones only passing through, which belong to another part.
@@ -98,15 +98,14 @@ export function Takes({ index }: { index: number }) {
           <span>Voice volume</span>
           <input type="range" min={0} max={2} step={0.01} value={voiceVolume} onChange={(e) => setVoiceVolume(Number(e.target.value))} />
         </label>
-        <label className="volume" title="Only heard here: the takes and the WAV files stay as recorded">
-          <span>Reverb</span>
-          <input type="range" min={0} max={1} step={0.01} value={reverb} onChange={(e) => setReverb(Number(e.target.value))} />
-        </label>
+        <button aria-pressed={effectsOn} onClick={() => setEffectsOn(!effectsOn)} title="Off to hear the takes as recorded (E). Each take has its own, under its Effects button">
+          Effects
+        </button>
         <button aria-pressed={!musicOn} onClick={() => setMusic(!musicOn)} title="Mutes the instrumental">
           Voice alone
         </button>
         {song.takes.some((t) => t.keep && !t.deleted) && (
-          <button onClick={() => void saveKept()} title="All the kept takes of the song in one WAV, as heard but without reverb, starting at the song's zero">
+          <button onClick={() => void saveKept()} title="All the kept takes of the song in one WAV, as heard but without effects, starting at the song's zero">
             Save voice
           </button>
         )}
@@ -120,7 +119,7 @@ export function Takes({ index }: { index: number }) {
       {takes.length ? (
         <ul>
           {[...takes].reverse().map((take) => (
-            <TakeRow key={take.id} take={take} view={view} />
+            <TakeRow key={take.id} take={take} view={view} others={takes} />
           ))}
         </ul>
       ) : (

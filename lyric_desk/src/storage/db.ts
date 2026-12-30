@@ -4,7 +4,7 @@
  * sound of each take.
  */
 import { upgrade } from '../model/song.ts'
-import type { Song } from '../model/types.ts'
+import type { Effects, Song } from '../model/types.ts'
 
 /** A stored song. `rev` goes up on every write, to notice another tab writing too. */
 interface Stored {
@@ -86,7 +86,8 @@ const answer = <T>(request: IDBRequest<T>) =>
 export const listSongs = () =>
   transact('readonly', async (songs) => ((await answer(songs.getAll())) as Stored[]).map((s) => upgrade(s.song)))
 
-export const readSong = (id: string) =>
+/** `effects` is for takes from before they had their own. */
+export const readSong = (id: string, effects?: Effects) =>
   transact('readonly', async (songs, audio, takes) => {
     const stored = (await answer(songs.get(id))) as Stored | undefined
     const blob = (await answer(audio.get(id))) as Blob | undefined
@@ -94,7 +95,7 @@ export const readSong = (id: string) =>
     const blobs = (await answer(takes.getAll(takesOfSong(id)))) as Blob[]
     if (!stored) return null
     const sounds = new Map(keys.map(([, takeId], i) => [takeId, blobs[i]]))
-    return { rev: stored.rev, song: upgrade(stored.song), audio: blob ?? null, sounds }
+    return { rev: stored.rev, song: upgrade(stored.song, effects), audio: blob ?? null, sounds }
   })
 
 type Sounds = ReadonlyMap<string, Blob>

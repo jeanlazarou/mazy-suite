@@ -62,7 +62,7 @@ describe('the delay', () => {
     expect(findDelay(echo([...steady(0.05).slice(2), 0.2, 0.3], 0.5), RATE)).toEqual({ delay: 0.05 })
   })
   it('is that of the voice, not of a reverb on the way in', () => {
-    const [room] = impulse(RATE)
+    const [room] = impulse(RATE, { decay: 1.7, tone: 7000, lowCut: 220 })
     const shape = sweep(RATE)
     // What one sweep leaves behind in the room, heard after each of the clicks.
     const tail = new Float32Array(room.length + shape.length)

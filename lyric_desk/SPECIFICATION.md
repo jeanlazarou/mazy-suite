@@ -114,8 +114,10 @@ in the song, and the words as they were when it was sung.
 - **Normalized:** every take is brought to the same peak level, in the exported WAV
   too, because a microphone through an ordinary Windows driver often comes in very
   low.
-- **Reverb on listening:** one slider, remembered. It is never part of the stored
-  take or the exported WAV, so the DAW gets the voice as it was sung.
+- **Reverb and echo on listening:** each take has its own, because how a voice sounds
+  changes how one sings. The echo can follow the song's tempo. A new take starts with
+  the ones set last. They are never part of the stored sound or the exported WAV, so the
+  DAW gets the voice as it was sung.
 - **A take belongs to a moment of the song,** so correcting the map never moves it.
 - **Deleting is not final:** deleted takes wait in a list, to be brought back or
   emptied for good. Undo is for words and leaves takes alone.
@@ -208,7 +210,7 @@ Each one can be used on a real song.
 - Writing or suggesting lyrics
 - Suggesting a melody or detecting pitch
 - A rhyme dictionary
-- Effects on the takes other than that reverb, tuning, or mixing
+- Effects on the takes other than reverb and echo, tuning, or mixing
 - Changing, cutting or mixing the instrumental
 
 ## Done when

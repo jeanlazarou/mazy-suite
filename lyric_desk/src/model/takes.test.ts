@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { applyAnalysis, insertLines, newLine, newSong, progressOf, setGrid, upgrade } from './song.ts'
+import { DEFAULT_EFFECTS, PRESETS } from './effects.ts'
 import { barStartsAt } from './grid.ts'
 import { cutsOf, homeOf, nextNumber, partsOf, piecesOf, takesOf, voiceSegments, withCut, withinPart, wordsChanged, wordsUnder } from './takes.ts'
 import type { Song, Take } from './types.ts'
@@ -13,6 +14,7 @@ const take = (number: number, start: number, end: number, more: Partial<Take> = 
   keep: null,
   keptAt: 0,
   cuts: [],
+  effects: DEFAULT_EFFECTS,
   nudge: 0,
   measured: true,
   words: [],
@@ -125,12 +127,15 @@ it('opens a song from before takes existed', () => {
   const { takes: _, date: _d, link: _l, original: _o, ...old } = song()
   const sections = old.sections.map(({ shared: _s, ...s }) => ({ ...s, lines: [{ id: 'a', text: 'one', at: 1 }] }))
   const now = upgrade({ ...old, format: 1, sections })
-  expect(now).toMatchObject({ format: 4, takes: [], link: '', original: '' })
+  expect(now).toMatchObject({ format: 5, takes: [], link: '', original: '' })
   expect(now.date).toMatch(/^\d{4}-\d\d-\d\d$/)
   expect(now.sections[0]).toMatchObject({ shared: null, lines: [{ id: 'a', text: 'one', at: 1, others: [], own: false }] })
 })
 
-it('opens takes from before they could be cut', () => {
-  const { cuts: _, ...old } = kept(1, 10, 24)
+it('opens takes from before they could be cut, or had their own effects', () => {
+  const { cuts: _, effects: _e, ...old } = kept(1, 10, 24)
   expect(upgrade({ ...song(), format: 3, takes: [old] }).takes).toEqual([kept(1, 10, 24)])
+  const { cuts, ...uncut } = { ...old, cuts: [{ start: 11, end: 12 }] }
+  expect(upgrade({ ...song(), format: 4, takes: [{ ...uncut, cuts }] }, PRESETS.Hall).takes[0]).toMatchObject({ cuts, effects: PRESETS.Hall })
+  expect(upgrade({ ...song(), takes: [{ ...kept(1, 10, 24), effects: PRESETS.Dub }] }, PRESETS.Hall).takes[0].effects).toEqual(PRESETS.Dub)
 })

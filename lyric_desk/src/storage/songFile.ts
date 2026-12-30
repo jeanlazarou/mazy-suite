@@ -1,7 +1,7 @@
 /** A song as one downloadable file: a ZIP of the words, the map and the takes. */
 import JSZip from 'jszip'
 import { upgrade } from '../model/song.ts'
-import type { Song } from '../model/types.ts'
+import type { Effects, Song } from '../model/types.ts'
 import { countWords, type Corrections } from '../text/syllables.ts'
 
 export const EXTENSION = '.desk'
@@ -33,7 +33,11 @@ export async function packSong(all: Song, corrections: Corrections, sounds: Read
   return zip.generateAsync({ type: 'blob', compression: 'DEFLATE' })
 }
 
-export async function unpackSong(file: Blob): Promise<{ song: Song; corrections: Corrections; sounds: Map<string, Blob> }> {
+/** `effects` is for takes from before they had their own. */
+export async function unpackSong(
+  file: Blob,
+  effects?: Effects
+): Promise<{ song: Song; corrections: Corrections; sounds: Map<string, Blob> }> {
   let contents: Contents
   let zip: JSZip
   try {
@@ -46,8 +50,8 @@ export async function unpackSong(file: Blob): Promise<{ song: Song; corrections:
   if (app !== 'lyric_desk' || !Array.isArray(song?.sections) || !song.sections.length || !Array.isArray(song.scraps)) {
     throw new Error('not a Lyric Desk song')
   }
-  if (song.format > 4) throw new Error('made by a newer version of Lyric Desk')
-  const upgraded = upgrade(song)
+  if (song.format > 5) throw new Error('made by a newer version of Lyric Desk')
+  const upgraded = upgrade(song, effects)
   const sounds = new Map<string, Blob>()
   for (const { id } of upgraded.takes) {
     const sound = await zip.file(`takes/${id}.wav`)?.async('arraybuffer')
