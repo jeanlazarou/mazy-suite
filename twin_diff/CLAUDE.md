@@ -57,7 +57,7 @@ model, the twin-document format, the hotkeys and the milestones.
 **Milestones 1–5 implemented** — Vite + React 19 + zustand + pnpm, custom
 `<canvas>` rendering.
 
-- `pnpm dev` / `pnpm test` (vitest, 214 tests) / `pnpm build`.
+- `pnpm dev` / `pnpm test` (vitest, 222 tests) / `pnpm build`.
 - M1: twin document loaded from `data/twins/` (`twins.json` index, single
   entry opens on its own) or two local audio files; vertical facing
   waveforms; per-band layout with hatched one-sided bands; band list as a
@@ -106,8 +106,10 @@ model, the twin-document format, the hotkeys and the milestones.
   `SECTION_BREAK` (8 s) — word-level cuts gave 37 segments. One silence is one
   cut even when the sides fall silent at different words. `alignWords` is a
   weighted LCS (DP with traceback, not the plain table walk): a match costs
-  when the skip reaching it is lopsided (`SKEW_ALLOWED` 8 words, 0.4 per word
-  beyond, capped at 4), so a verse one side repeats is not paired across both
+  when the skip reaching it is lopsided (0.4 per word of skew, capped at 4, no
+  free allowance: it could be crossed in small hops). It keeps the best chain
+  per diagonal, not only the best so far, so it picks the song up again after a
+  dropped verse, and a verse one side repeats is not paired across both
   copies — the demo's no-lyrics twin did exactly that under plain LCS.
   Stretched instrumental breaks skip no words and stay free. Inline word marks
   (`cueWordMarks`) carry the word-level detail. `seedInto` never touches an

@@ -156,6 +156,42 @@ describe('alignWords with a verse only one side repeats', () => {
   });
 });
 
+describe('alignWords after a verse one side drops', () => {
+  const list = (prefix, count) => Array.from({ length: count }, (_, k) => ({ token: `${prefix}${k}` }));
+  const matched = (A, B) => alignWords(A, B).filter((op) => op.op === 'equal');
+
+  it.each([8, 10, 11, 12, 29, 80])('picks the song up again after %i dropped words', (dropped) => {
+    const before = list('before', 20);
+    const after = list('after', 40);
+    const A = [...before, ...list('verse', dropped), ...after];
+    const B = [...before, ...after];
+    expect(matched(A, B)).toHaveLength(60);
+    expect(matched(B, A)).toHaveLength(60);
+  });
+
+  it('picks it up even when the first words after the gap are misheard', () => {
+    const after = list('after', 40);
+    const misheard = after.map((word, k) => (k < 12 && k % 3 === 2 ? { token: `misheard${k}` } : word));
+    const before = list('before', 20);
+    expect(matched([...before, ...list('verse', 29), ...after], [...before, ...misheard])).toHaveLength(56);
+  });
+
+  it('proposes the dropped verse as removed, and pairs what follows', () => {
+    const opening = 'we walked along the river with our shoes in our hands';
+    const verse = 'nobody waits for summer no map no lantern only the gulls above the harbour wall';
+    const ending = 'hush now the boats are coming home and every window has a candle';
+    const sections = proposeSegments(
+      [cue(0, 6, opening), cue(20, 28, verse), cue(40, 47, ending)],
+      [cue(0, 6, opening), cue(20, 27, ending)],
+    );
+    expect(sections.map((s) => [s.kind, s.a, s.b])).toEqual([
+      ['same', [0, 6], [0, 6]],
+      ['removed', [20, 28], null],
+      ['same', [40, 47], [20, 27]],
+    ]);
+  });
+});
+
 describe('cueWordMarks', () => {
   it('marks the misheard words inside each cue', () => {
     const marks = cueWordMarks([cue(0, 5, 'went out on paper boats')], [cue(0, 5, "went out on people's boats")]);

@@ -154,11 +154,19 @@ and run time place / try and hang on time" shares "time" with the original's
 first copy and "on time" with its second. Counting words and nothing else,
 pairing across both copies wins by one word, and the proposed correspondence
 reached across the whole song. So a match is weighed by how lopsided the skip
-that reached it was: about as many words skipped on both sides is a change and
-costs nothing; many sung words skipped on one side only (more than 8) costs,
-up to more than the few words it could gain. A break one side merely
+that reached it was: as many words skipped on both sides is a change and
+costs nothing; words skipped on one side only cost 0.4 each, up to 4, more than
+the few words a wrong pairing could gain. A break one side merely
 stretched skips no words and costs nothing, so a rework's longer instrumental
 still pairs its verses correctly.
+
+A verse one side really dropped has to be crossed all the same. The first
+match after it costs more than it gains, and only the words that follow pay it
+back, so the alignment also keeps the chains that are behind for the moment
+(one per diagonal of the table) instead of only the best so far. Keeping only
+the best left everything after 11 or more dropped words unmatched. There is no
+free allowance either: one of 8 words let a long reach be made in small free
+hops between stray words.
 
 **Segments are sections, not words or lines.** The alignment is cut wherever
 either side falls silent for 8 s or more — the gaps between sections, not

@@ -68,18 +68,19 @@ export function wordsOf(cues) {
   return words;
 }
 
-// Skipping this many more sung words on one side than on the other, between
-// two matched words, still reads as a change (a misheard line, a line one side
-// dropped). Beyond it, the match is reaching past a whole passage only one
-// side sings, and has to earn it.
-export const SKEW_ALLOWED = 8;
-// Per word of skew beyond the allowance, up to a cap. Reaching across a whole
+// What a match costs for each sung word skipped on one side more than on the
+// other since the match before it, up to a cap. Reaching across a whole
 // passage lets a match gain only a word or three over staying put, so a skew
-// of a verse (15+ words) has to cost more than that — yet a single match's
-// cost must stay small next to what follows, so that after a verse one side
-// really dropped, the alignment still picks the song up again.
+// of a verse (10+ words) costs more than that — and never more than the cap,
+// so that after a verse one side really dropped, the alignment picks the song
+// up again. No skew is free: a free allowance would let a long reach be made
+// in small hops, from stray word to stray word, for nothing.
 const SKEW_COST = 0.4;
 const SKEW_MAX = 4;
+// From this skew on, the cost no longer grows.
+const SKEW_FAR = Math.ceil(SKEW_MAX / SKEW_COST);
+
+const skewCost = (skew) => Math.min(SKEW_MAX, skew * SKEW_COST);
 
 // The alignment of two word lists, as operations:
 // { op: 'equal', a, b } | { op: 'delete', a } | { op: 'insert', b }.
@@ -92,73 +93,82 @@ const SKEW_MAX = 4;
 // "try and run time place / try and hang on time" matched "time" in the
 // original's first refrain and "on time" onward in its second.) So each match
 // is weighed by how lopsided the skip that reached it was: skipping about as
-// many words on both sides is a change and costs nothing; skipping many sung
-// words on one side only costs, up to more than the match is worth. A break
+// many words on both sides is a change and costs little or nothing; skipping
+// many sung words on one side only costs, up to more than the match is worth. A break
 // one side merely stretched skips no words, so it costs nothing either.
+//
+// Crossing a dropped verse costs more than the first match after it is worth,
+// and only the words that follow pay it back. So each cell keeps, next to the
+// best chain of matches so far, the best one ending on its own diagonal, even
+// when that one is behind for the moment. The skew between two matches is the
+// distance between their diagonals, so these are all a match has to look at.
 export function alignWords(wordsA, wordsB) {
   const n = wordsA.length;
   const m = wordsB.length;
   const width = m + 1;
-  const score = new Float64Array((n + 1) * width);
-  const choice = new Uint8Array((n + 1) * width); // 0 skip A, 1 skip B, 2 match
-  const lastA = new Int32Array((n + 1) * width).fill(-1); // last matched word on the best path
-  const lastB = new Int32Array((n + 1) * width).fill(-1);
-  const at = (i, j) => i * width + j;
+  const size = (n + 1) * width;
+  // A chain is known by the cell of its last match; cell 0, before the first
+  // word of both sides, is the empty chain every other one starts from.
+  const best = new Float64Array(size);
+  const bestAt = new Int32Array(size);
+  const along = new Float64Array(size).fill(-Infinity); // best chain ending on this diagonal
+  const alongAt = new Int32Array(size);
+  const previous = new Int32Array(size); // the match before this one
+  along[0] = 0;
 
-  for (let i = 0; i <= n; i += 1) {
-    for (let j = 0; j <= m; j += 1) {
-      if (i === 0 && j === 0) continue;
-      const k = at(i, j);
-      let best = -Infinity;
-      if (i > 0) {
-        const from = at(i - 1, j);
-        best = score[from];
-        choice[k] = 0;
-        lastA[k] = lastA[from];
-        lastB[k] = lastB[from];
+  for (let i = 1; i <= n; i += 1) {
+    for (let j = 1; j <= m; j += 1) {
+      const k = i * width + j;
+      const diagonal = k - width - 1;
+      const from = best[k - 1] > best[k - width] ? k - 1 : k - width;
+      best[k] = best[from];
+      bestAt[k] = bestAt[from];
+      along[k] = along[diagonal];
+      alongAt[k] = alongAt[diagonal];
+      if (wordsA[i - 1].token !== wordsB[j - 1].token) continue;
+
+      let score = -Infinity;
+      const reach = (cell, scores, lasts, cost) => {
+        if (scores[cell] - cost <= score) return;
+        score = scores[cell] - cost;
+        previous[k] = lasts[cell];
+      };
+      // nearest first: on a tie, the least lopsided skip wins
+      for (let skew = 0; skew < SKEW_FAR; skew += 1) {
+        if (skew < i) reach(diagonal - skew * width, along, alongAt, skewCost(skew));
+        if (skew < j) reach(diagonal - skew, along, alongAt, skewCost(skew));
       }
-      if (j > 0 && score[at(i, j - 1)] > best) {
-        const from = at(i, j - 1);
-        best = score[from];
-        choice[k] = 1;
-        lastA[k] = lastA[from];
-        lastB[k] = lastB[from];
+      reach(diagonal, best, bestAt, SKEW_MAX);
+
+      along[k] = score + 1;
+      alongAt[k] = k;
+      if (along[k] >= best[k]) {
+        best[k] = along[k];
+        bestAt[k] = k;
       }
-      if (i > 0 && j > 0 && wordsA[i - 1].token === wordsB[j - 1].token) {
-        const from = at(i - 1, j - 1);
-        const skippedA = i - 1 - (lastA[from] + 1);
-        const skippedB = j - 1 - (lastB[from] + 1);
-        const skew = Math.abs(skippedA - skippedB);
-        const weight = 1 - Math.min(SKEW_MAX, Math.max(0, skew - SKEW_ALLOWED) * SKEW_COST);
-        if (score[from] + weight >= best) {
-          best = score[from] + weight;
-          choice[k] = 2;
-          lastA[k] = i - 1;
-          lastB[k] = j - 1;
-        }
-      }
-      score[k] = best;
     }
+  }
+
+  const matches = [];
+  for (let k = bestAt[size - 1]; k > 0; k = previous[k]) {
+    matches.push({ a: Math.floor(k / width) - 1, b: (k % width) - 1 });
   }
 
   const ops = [];
-  let i = n;
-  let j = m;
-  while (i > 0 || j > 0) {
-    const c = i === 0 ? 1 : j === 0 ? 0 : choice[at(i, j)];
-    if (c === 2) {
-      ops.push({ op: 'equal', a: i - 1, b: j - 1 });
-      i -= 1;
-      j -= 1;
-    } else if (c === 0) {
-      ops.push({ op: 'delete', a: i - 1 });
-      i -= 1;
-    } else {
-      ops.push({ op: 'insert', b: j - 1 });
-      j -= 1;
-    }
+  let a = 0;
+  let b = 0;
+  const skipTo = (toA, toB) => {
+    for (; b < toB; b += 1) ops.push({ op: 'insert', b });
+    for (; a < toA; a += 1) ops.push({ op: 'delete', a });
+  };
+  for (const match of matches.reverse()) {
+    skipTo(match.a, match.b);
+    ops.push({ op: 'equal', a, b });
+    a += 1;
+    b += 1;
   }
-  return ops.reverse();
+  skipTo(n, m);
+  return ops;
 }
 
 // Hunks, as a text diff has them: runs of agreement (`same`) and the
