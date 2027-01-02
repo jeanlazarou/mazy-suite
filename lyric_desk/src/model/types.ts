@@ -80,7 +80,9 @@ export interface Take {
   id: string
   /** Counted from 1 within the song, and never given twice. */
   number: number
-  /** Where its first sample belongs, and its length: a little more than `range` on both sides. */
+  /** The recording it plays, which the halves of a cut take share, and where that one's first sample belongs. */
+  sound: { id: string; start: number }
+  /** The stretch of it that is this take's: a little more than `range` on both sides. */
   start: number
   duration: number
   /** What was recorded over. */
@@ -103,7 +105,7 @@ export interface Take {
 }
 
 export interface Song {
-  format: 5
+  format: 6
   id: string
   title: string
   authors: string

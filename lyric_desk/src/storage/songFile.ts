@@ -26,7 +26,7 @@ export async function packSong(all: Song, corrections: Corrections, sounds: Read
   }
   const zip = new JSZip()
   zip.file('song.json', JSON.stringify({ app: 'lyric_desk', song, corrections: used } satisfies Contents, null, 2))
-  for (const { id } of song.takes) {
+  for (const id of new Set(song.takes.map((take) => take.sound.id))) {
     const sound = sounds.get(id)
     if (sound) zip.file(`takes/${id}.wav`, await sound.arrayBuffer())
   }
@@ -50,10 +50,10 @@ export async function unpackSong(
   if (app !== 'lyric_desk' || !Array.isArray(song?.sections) || !song.sections.length || !Array.isArray(song.scraps)) {
     throw new Error('not a Lyric Desk song')
   }
-  if (song.format > 5) throw new Error('made by a newer version of Lyric Desk')
+  if (song.format > 6) throw new Error('made by a newer version of Lyric Desk')
   const upgraded = upgrade(song, effects)
   const sounds = new Map<string, Blob>()
-  for (const { id } of upgraded.takes) {
+  for (const id of new Set(upgraded.takes.map((take) => take.sound.id))) {
     const sound = await zip.file(`takes/${id}.wav`)?.async('arraybuffer')
     if (sound) sounds.set(id, new Blob([sound], { type: 'audio/wav' }))
   }

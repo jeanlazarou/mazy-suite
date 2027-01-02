@@ -19,7 +19,7 @@ import {
   setGrid,
   splitSection,
 } from './model/song.ts'
-import { cutsOf, nextNumber, overlap, partsOf, piecesOf, soundOf, voiceSegments, withinPart, wordsUnder, type VoiceSegment } from './model/takes.ts'
+import { cutsOf, halvesOf, nextNumber, originOf, overlap, partsOf, piecesOf, soundOf, voiceSegments, withinPart, wordsUnder, type VoiceSegment } from './model/takes.ts'
 import type { Effects, Grid, Loop, Song, Take } from './model/types.ts'
 import { isRecording, refreshVoices, startRecording } from './record.ts'
 import { follow, flush } from './storage/autosave.ts'
@@ -384,6 +384,18 @@ export function deleteTakes(ids: string[]) {
   changeTakes((takes) => takes.map((t) => (ids.includes(t.id) ? { ...t, deleted: true } : t)))
 }
 
+/** Makes two takes of one at the moment being heard, each with its own effects from then on. */
+export function cutTake(take: Take) {
+  const { song, audition } = state()
+  const halves = song && halvesOf(song, take, player.position)
+  if (!halves) return say(`Take ${take.number} is not sung at the moment being heard, or only just: go to where it should be cut first.`)
+  if (audition?.takeId === take.id) endAudition()
+  const number = nextNumber(song.takes)
+  const made = halves.map((half, i) => ({ ...half, id: newId(), number: number + i, createdAt: Date.now() }))
+  changeTakes((takes) => [...takes.map((t) => (t.id === take.id ? { ...t, deleted: true } : t)), ...made])
+  say(`Take ${take.number} is now takes ${number} and ${number + 1}. The whole one is in the deleted takes.`)
+}
+
 export const bringBack = (id: string) => changeTakes((takes) => takes.map((t) => (t.id === id ? { ...t, deleted: false } : t)))
 
 /** For good: the storage lets go of their sound with the next save. */
@@ -400,11 +412,13 @@ async function saveVoice(segments: VoiceSegment[], name: string) {
   const { song } = state()
   if (!song) return
   if (!segments.length) return say('There is nothing to save: all of it is silenced.')
+  const takeOf = (id: string) => song.takes.find((t) => t.id === id)!
   const buffers = new Map<string, AudioBuffer>()
   for (const { takeId } of segments) {
-    const buffer = await soundBuffer(takeId)
-    if (!buffer) return say(`Nothing was saved: the sound of take ${song.takes.find((t) => t.id === takeId)?.number} is missing.`)
-    buffers.set(takeId, buffer)
+    const { sound, number } = takeOf(takeId)
+    const buffer = await soundBuffer(sound.id)
+    if (!buffer) return say(`Nothing was saved: the sound of take ${number} is missing.`)
+    buffers.set(sound.id, buffer)
   }
   const rate = Math.max(...[...buffers.values()].map((buffer) => buffer.sampleRate))
   const samples = new Map<string, Float32Array>()
@@ -412,8 +426,8 @@ async function saveVoice(segments: VoiceSegment[], name: string) {
   const pieces = segments.map(({ takeId, start, end }) => ({
     start,
     end,
-    samples: samples.get(takeId)!,
-    offset: soundOf(song.takes.find((t) => t.id === takeId)!).start,
+    samples: samples.get(takeOf(takeId).sound.id)!,
+    offset: originOf(takeOf(takeId)),
   }))
   download(encodeWav(placeInSong(pieces, rate), rate), fileNameOf(song).replace(EXTENSION, ` - ${name}.wav`))
 }
@@ -451,10 +465,12 @@ export async function addVoice(file: File, replaced?: Take) {
   const sound = samples.slice(first, Math.round(heard.end * rate))
   const range = { start: heard.start, end: Math.min(heard.end, song.audio.duration) }
   const now = Date.now()
+  const id = newId()
   const take: Take = {
     ...(old ?? { range, keep: range, keptAt: now, effects: state().effects, measured: true, words: wordsUnder(song, range) }),
-    id: newId(),
+    id,
     number: nextNumber(song.takes),
+    sound: { id, start: first / rate },
     start: first / rate,
     duration: sound.length / rate,
     nudge: 0,
@@ -464,7 +480,7 @@ export async function addVoice(file: File, replaced?: Take) {
   }
   if (old && audition?.takeId === old.id) endAudition()
   // The sound first: the song is stored with whatever is held here.
-  holdSound(take.id, encodeWav(normalized(sound), rate))
+  holdSound(take.sound.id, encodeWav(normalized(sound), rate))
   changeTakes((takes) => [...takes.map((t) => (t.id === old?.id ? { ...t, deleted: true } : t)), take])
   const parts = partsOf(state().song!, take)
   const where = parts.length > 1 ? `shown in the ${parts.length} parts it covers` : `in ${sectionTitle(song, parts[0])}`

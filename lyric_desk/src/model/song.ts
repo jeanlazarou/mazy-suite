@@ -32,7 +32,7 @@ export function dayOf(time: number): string {
 export function newSong(fileName: string, duration: number, now = Date.now()): Song {
   const section = newSection(0)
   return {
-    format: 5,
+    format: 6,
     id: newId(),
     title: fileName.replace(/\.[^.]+$/, ''),
     authors: '',
@@ -54,7 +54,8 @@ export function newSong(fileName: string, duration: number, now = Date.now()): S
 
 type OldLine = Pick<Line, 'id' | 'text' | 'at'> & Partial<Line>
 type OldSection = Omit<Section, 'shared' | 'lines'> & { shared?: string | null; lines: OldLine[] }
-type OldTake = Omit<Take, 'cuts' | 'effects'> & Partial<Pick<Take, 'cuts' | 'effects'>>
+type Since = 'cuts' | 'effects' | 'sound'
+type OldTake = Omit<Take, Since> & Partial<Pick<Take, Since>>
 type Added = 'date' | 'link' | 'original'
 type OldSong = Omit<Song, 'format' | 'sections' | 'takes' | Added> & {
   format: number
@@ -65,8 +66,13 @@ type OldSong = Omit<Song, 'format' | 'sections' | 'takes' | Added> & {
 /** A song as any version stored it, in today's shape. `effects` is for takes from before they had their own. */
 export const upgrade = (song: OldSong, effects: Effects = DEFAULT_EFFECTS): Song => ({
   ...song,
-  format: 5,
-  takes: (song.takes ?? []).map((t) => ({ ...t, cuts: t.cuts ?? [], effects: t.effects ?? effects })),
+  format: 6,
+  takes: (song.takes ?? []).map((t) => ({
+    ...t,
+    cuts: t.cuts ?? [],
+    effects: t.effects ?? effects,
+    sound: t.sound ?? { id: t.id, start: t.start },
+  })),
   date: song.date ?? dayOf(song.createdAt),
   link: song.link ?? '',
   original: song.original ?? '',

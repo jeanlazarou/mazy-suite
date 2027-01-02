@@ -14,11 +14,14 @@ function Deleted() {
   const [asking, setAsking] = useState(false)
   const deleted = song.takes.filter((t) => t.deleted)
   if (!deleted.length) return null
-  const bytes = deleted.reduce((sum, t) => sum + (heldSounds().get(t.id)?.size ?? 0), 0)
+  // What emptying would free: the halves of a cut take still play its sound.
+  const played = new Set(song.takes.filter((t) => !t.deleted).map((t) => t.sound.id))
+  const freed = new Set(deleted.map((t) => t.sound.id).filter((id) => !played.has(id)))
+  const bytes = [...freed].reduce((sum, id) => sum + (heldSounds().get(id)?.size ?? 0), 0)
   return (
     <div className="deleted">
       <p>
-        {deleted.length === 1 ? '1 deleted take' : `${deleted.length} deleted takes`} in this song, {(bytes / 1e6).toFixed(1)} MB.{' '}
+        {deleted.length === 1 ? '1 deleted take' : `${deleted.length} deleted takes`} in this song{bytes > 0 && `, ${(bytes / 1e6).toFixed(1)} MB`}.{' '}
         <button className="plain" aria-expanded={open} onClick={() => setOpen(!open)}>
           {open ? 'Hide' : 'Show'}
         </button>
@@ -35,7 +38,7 @@ function Deleted() {
           </ul>
           {asking ? (
             <p>
-              Their sound cannot be recovered afterwards.{' '}
+              {bytes > 0 ? 'Their sound' : 'They'} cannot be recovered afterwards.{' '}
               <button
                 className="danger"
                 onClick={() => {

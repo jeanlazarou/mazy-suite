@@ -87,6 +87,10 @@ takes appear under the words:
 - **More** has the timing (10 ms at a time), the words as they were sung, and *Save
   WAV* for this take alone. That file starts where the song starts too, so it lines
   up in a DAW.
+- **Cut in two here**, under *More*, makes two takes of one at the moment being heard, to
+  give a verse and a chorus sung in one go their own effects. Nothing moves and the cut
+  is not heard. The red line on the take shows the moment; to choose it exactly, stop the
+  music and click on the waveform of the part. The whole take goes to the deleted ones.
 - **Replace…**, under *More*, puts a file in the place of a take: save its WAV, clean
   it in [vox_noise_gate](../vox_noise_gate/), and bring it back. The old take goes to
   the deleted ones. **Add a WAV…** makes a new, kept take from a file instead, such as

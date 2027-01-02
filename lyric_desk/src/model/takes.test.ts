@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { applyAnalysis, insertLines, newLine, newSong, progressOf, setGrid, upgrade } from './song.ts'
 import { DEFAULT_EFFECTS, PRESETS } from './effects.ts'
 import { barStartsAt } from './grid.ts'
-import { cutsOf, homeOf, nextNumber, partsOf, piecesOf, takesOf, voiceSegments, withCut, withinPart, wordsChanged, wordsUnder } from './takes.ts'
+import { cutsOf, halvesOf, homeOf, nextNumber, partsOf, piecesOf, takesOf, voiceSegments, withCut, withinPart, wordsChanged, wordsUnder } from './takes.ts'
 import type { Song, Take } from './types.ts'
 
 const take = (number: number, start: number, end: number, more: Partial<Take> = {}): Take => ({
   id: `t${number}`,
   number,
+  sound: { id: `t${number}`, start: Math.max(0, start - 1.5) },
   start: Math.max(0, start - 1.5),
   duration: end + 1.5 - Math.max(0, start - 1.5),
   range: { start, end },
@@ -50,6 +51,45 @@ describe('what is heard of the kept takes', () => {
   it('never goes past the sound there is, nudged or not', () => {
     expect(heard({ ...kept(1, 0, 10), nudge: 0.2 })).toEqual([['t1', 0.2, 10]])
     expect(heard({ ...kept(1, 10, 20), keep: { start: 5, end: 39 } })).toEqual([['t1', 8.5, 21.5]])
+  })
+})
+
+describe('a take cut in two', () => {
+  /** With the ids the app would give them. */
+  const cut = (whole: Take, at: number) => halvesOf(song(), whole, at)!.map((half, i) => ({ ...half, id: 'ab'[i] }))
+  const whole: Take = { ...kept(3, 4, 30, 5), cuts: [{ start: 12, end: 13 }, { start: 20, end: 21 }], nudge: 0.1 }
+
+  it('sounds the same, and has one recording', () => {
+    const halves = cut(whole, 16)
+    expect(heard(...halves)).toEqual([['a', 4, 12.1], ['a', 13.1, 16], ['b', 16, 20.1], ['b', 21.1, 30]])
+    expect(halves.map((h) => h.sound)).toEqual([whole.sound, whole.sound])
+    expect(halves.map((h) => h.cuts.length)).toEqual([1, 1])
+    // Another take kept later still covers it, one kept before does not.
+    expect(heard(...halves, kept(1, 15, 17, 9))).toContainEqual(['t1', 15, 17])
+    expect(heard(...halves, kept(1, 15, 17, 1)).map(([id]) => id)).not.toContain('t1')
+  })
+  it('leaves each half a little of the other, to move its edge', () => {
+    const [a, b] = cut(whole, 16)
+    expect([a.start, a.start + a.duration + a.nudge]).toEqual([2.5, 17.5])
+    expect(b.start + b.nudge).toBeCloseTo(14.5)
+    expect(b.start + b.duration).toBeCloseTo(whole.start + whole.duration)
+    expect([a.range, b.range]).toEqual([{ start: 4, end: 16 }, { start: 16, end: 30 }])
+  })
+  it('keeps only what was kept', () => {
+    const part = { ...take(1, 4, 30), keep: { start: 6, end: 12 } }
+    expect(cut(part, 16).map((h) => h.keep)).toEqual([{ start: 6, end: 12 }, null])
+    expect(cut(part, 10).map((h) => h.keep)).toEqual([{ start: 6, end: 10 }, { start: 10, end: 12 }])
+    expect(cut(take(1, 4, 30), 16).map((h) => h.keep)).toEqual([null, null])
+  })
+  it('is not cut at its edge or outside', () => {
+    for (const at of [0, 4.1, 29.9, 35]) expect(halvesOf(song(), whole, at)).toBeNull()
+  })
+  it('gives each half its words, unless they have changed', () => {
+    const map = song()
+    const wordy = insertLines(map, map.sections[1].id, 0, [newLine('one', 1), newLine('two', 8)])
+    const sung = { ...kept(1, 10, 24), words: ['one', 'two'] }
+    expect(halvesOf(wordy, sung, 17)!.map((h) => h.words)).toEqual([['one'], ['two']])
+    expect(halvesOf(wordy, { ...sung, words: ['old'] }, 17)!.map((h) => h.words)).toEqual([['old'], ['old']])
   })
 })
 
@@ -127,13 +167,13 @@ it('opens a song from before takes existed', () => {
   const { takes: _, date: _d, link: _l, original: _o, ...old } = song()
   const sections = old.sections.map(({ shared: _s, ...s }) => ({ ...s, lines: [{ id: 'a', text: 'one', at: 1 }] }))
   const now = upgrade({ ...old, format: 1, sections })
-  expect(now).toMatchObject({ format: 5, takes: [], link: '', original: '' })
+  expect(now).toMatchObject({ format: 6, takes: [], link: '', original: '' })
   expect(now.date).toMatch(/^\d{4}-\d\d-\d\d$/)
   expect(now.sections[0]).toMatchObject({ shared: null, lines: [{ id: 'a', text: 'one', at: 1, others: [], own: false }] })
 })
 
 it('opens takes from before they could be cut, or had their own effects', () => {
-  const { cuts: _, effects: _e, ...old } = kept(1, 10, 24)
+  const { cuts: _, effects: _e, sound: _s, ...old } = kept(1, 10, 24)
   expect(upgrade({ ...song(), format: 3, takes: [old] }).takes).toEqual([kept(1, 10, 24)])
   const { cuts, ...uncut } = { ...old, cuts: [{ start: 11, end: 12 }] }
   expect(upgrade({ ...song(), format: 4, takes: [{ ...uncut, cuts }] }, PRESETS.Hall).takes[0]).toMatchObject({ cuts, effects: PRESETS.Hall })

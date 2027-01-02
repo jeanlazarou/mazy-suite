@@ -118,6 +118,15 @@ describe('WAV', () => {
     expect(track.length).toBe(700)
     ;[0, 0.5, 0.2, 0, 0.5].forEach((v, i) => expect(track[[50, 200, 350, 500, 650][i]]).toBeCloseTo(v, 6))
   })
+  it('does not show where a take was cut in two', () => {
+    const samples = new Float32Array(1000).fill(0.5)
+    const whole = placeInSong([{ samples, offset: 0, start: 1, end: 9 }], 1000 / 10)
+    const halves = [{ samples, offset: 0, start: 1, end: 4 }, { samples, offset: 0, start: 4, end: 9 }]
+    expect(placeInSong(halves, 100)).toEqual(whole)
+    const long = new Float32Array(48000).map((_, i) => Math.sin(i / 20))
+    const joined = placeInSong([{ samples: long, offset: 0, start: 0.1, end: 0.4 }, { samples: long, offset: 0, start: 0.4, end: 0.9 }], 48000)
+    placeInSong([{ samples: long, offset: 0, start: 0.1, end: 0.9 }], 48000).forEach((v, i) => Math.abs(v - joined[i]) > 1e-6 && expect(joined[i]).toBe(v))
+  })
   it('from elsewhere is used from its first to its last sound', () => {
     const track = new Float32Array(1000)
     track.fill(0.3, 400, 600)

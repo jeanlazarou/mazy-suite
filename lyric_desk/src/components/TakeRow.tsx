@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
-import { addVoice, deleteTakes, MIN_LOOP, saveTake, seek, toggleAudition } from '../actions.ts'
+import { addVoice, cutTake, deleteTakes, MIN_LOOP, saveTake, seek, toggleAudition } from '../actions.ts'
 import { drawWaveform } from '../audio/waveform.ts'
 import { soundBuffer } from '../audio/sounds.ts'
-import { cutsOf, soundOf, wordsChanged } from '../model/takes.ts'
+import { cutsOf, originOf, soundOf, wordsChanged } from '../model/takes.ts'
 import type { Loop, Take } from '../model/types.ts'
 import { changeTake, cutOut, keepStretch, putBack } from '../record.ts'
 import { useStore } from '../store.ts'
@@ -32,18 +32,26 @@ export function TakeRow({ take, view, others }: { take: Take; view: Loop; others
 
   useEffect(() => {
     let mine = true
-    void soundBuffer(take.id).then((found) => mine && setBuffer(found))
+    void soundBuffer(take.sound.id).then((found) => mine && setBuffer(found))
     return () => {
       mine = false
     }
-  }, [take.id])
+  }, [take.sound.id])
 
   const sound = soundOf(take)
   const length = view.end - view.start
   const percent = (time: number) => `${(100 * (time - view.start)) / length}%`
   const canvas = useCanvas((ctx, colour) => {
     ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height)
-    if (buffer) drawWaveform(ctx, buffer, view.start - sound.start, view.end - sound.start, colour('--wave'))
+    if (!buffer) return
+    // Its own stretch only: the recording may be that of a take cut in two.
+    const x = (time: number) => ((time - view.start) / length) * ctx.canvas.width
+    ctx.save()
+    ctx.beginPath()
+    ctx.rect(x(sound.start), 0, x(sound.end) - x(sound.start), ctx.canvas.height)
+    ctx.clip()
+    drawWaveform(ctx, buffer, view.start - originOf(take), view.end - originOf(take), colour('--wave'))
+    ctx.restore()
   })
   usePlayhead((position) => {
     if (playhead.current) playhead.current.style.left = percent(position)
@@ -97,7 +105,7 @@ export function TakeRow({ take, view, others }: { take: Take; view: Loop; others
         {[...cuts, ...(drawn?.cut ? [drawn] : [])].map((cut, i) => (
           <div key={i} className="take-cut" style={place(cut)} />
         ))}
-        {listening && <div className="playhead" ref={playhead} />}
+        {(listening || more) && <div className="playhead" ref={playhead} />}
         {buffer === null && <span className="hint">The sound of this take is missing.</span>}
       </div>
       <button aria-pressed={take.keep !== null} onClick={() => keepStretch(take.id, take.keep ? null : take.range)} aria-label={`Keep ${name}`}>
@@ -124,6 +132,9 @@ export function TakeRow({ take, view, others }: { take: Take; view: Loop; others
             <button onClick={() => changeTake(take.id, (t) => ({ nudge: t.nudge + NUDGE_S }))}>Later</button>{' '}
             {Math.round(take.nudge * 1000) !== 0 && `${take.nudge > 0 ? '+' : '−'}${Math.abs(Math.round(take.nudge * 1000))} ms`}
           </span>
+          <button onClick={() => cutTake(take)} title="At the moment being heard. Each half then has its own effects">
+            Cut in two here
+          </button>
           <button onClick={() => void saveTake(take)} title="Starts at the song's zero, to line up in a DAW">
             Save WAV
           </button>

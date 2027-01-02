@@ -14,6 +14,9 @@ export const soundOf = (take: Take): Loop => ({
   end: take.start + take.nudge + take.duration,
 })
 
+/** Where the first sample of its recording belongs, as nudged. */
+export const originOf = (take: Take) => take.sound.start + take.nudge
+
 const moved = (loop: Loop, by: number): Loop => ({ start: loop.start + by, end: loop.end + by })
 
 /** What a take sings over a stretch: where it has sound, less what was cut out of it. */
@@ -42,6 +45,42 @@ export function withCut(take: Take, stretch: Loop): Loop[] {
     else cuts.push(cut)
   }
   return cuts
+}
+
+/** No half of a cut take is shorter. */
+const MIN_HALF_S = 0.25
+/** What each half has of the other, so that its edge can still be moved. */
+const PAST_CUT_S = 1.5
+
+const both = (a: Loop, b: Loop): Loop | null => {
+  const shared = { start: Math.max(a.start, b.start), end: Math.min(a.end, b.end) }
+  return shared.end > shared.start ? shared : null
+}
+
+/**
+ * The two takes that one becomes when cut at a moment of the song, which sound
+ * the same together; null too close to its edges. They need an id and a number.
+ */
+export function halvesOf(song: Song, take: Take, at: number): [Take, Take] | null {
+  const { range, keep } = take
+  if (at - range.start < MIN_HALF_S || range.end - at < MIN_HALF_S) return null
+  const sound = soundOf(take)
+  const changed = wordsChanged(song, take)
+  const half = (side: Loop): Take => {
+    const own = { start: Math.max(sound.start, side.start - PAST_CUT_S), end: Math.min(sound.end, side.end + PAST_CUT_S) }
+    const part = both(range, side)!
+    return {
+      ...take,
+      start: own.start - take.nudge,
+      duration: own.end - own.start,
+      range: part,
+      keep: keep && both(keep, side),
+      cuts: take.cuts.filter((cut) => overlap(moved(cut, take.nudge), own) > 0),
+      // Which of the old words were sung where is not known.
+      words: changed ? take.words : wordsUnder(song, part),
+    }
+  }
+  return [half({ start: -Infinity, end: at }), half({ start: at, end: Infinity })]
 }
 
 /** The part a take belongs to: the one it covers most of. */

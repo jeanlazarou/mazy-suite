@@ -35,7 +35,7 @@ describe('songs in the browser', () => {
 })
 
 const take = (id: string, deleted = false): Take => ({
-  id, number: 1, start: 0, duration: 2, range: { start: 0, end: 2 }, keep: null, keptAt: 0, cuts: [], effects: DEFAULT_EFFECTS, nudge: 0,
+  id, number: 1, sound: { id, start: 0 }, start: 0, duration: 2, range: { start: 0, end: 2 }, keep: null, keptAt: 0, cuts: [], effects: DEFAULT_EFFECTS, nudge: 0,
   measured: true, words: [], createdAt: 1, deleted,
 })
 const sounds = new Map(['a', 'b'].map((id) => [id, new Blob([id])]))
@@ -53,6 +53,18 @@ describe('takes', () => {
     expect(await soundsOf(one.id)).toEqual(['b'])
     await deleteSong(one.id)
     expect(await soundsOf(other.id)).toEqual(['a'])
+  })
+  it('share a sound, which stays as long as one of them plays it', async () => {
+    const half = (id: string): Take => ({ ...take(id), sound: { id: 'a', start: 0 } })
+    const song: Song = { ...newSong('One.mp3', 60), takes: [take('a', true), half('x'), half('y')] }
+    await createSong(song, audio, sounds)
+    await writeSong({ ...song, takes: [half('x'), half('y')] }, 1, sounds)
+    expect(await soundsOf(song.id)).toEqual(['a'])
+    const back = await unpackSong(await packSong(song, {}, sounds))
+    expect(back.song.takes.map((t) => t.id)).toEqual(['x', 'y'])
+    expect([...back.sounds.keys()]).toEqual(['a'])
+    await writeSong({ ...song, takes: [] }, 2, sounds)
+    expect(await soundsOf(song.id)).toEqual([])
   })
   it('are not lost to a tab that has not seen them', async () => {
     const song = newSong('One.mp3', 60)

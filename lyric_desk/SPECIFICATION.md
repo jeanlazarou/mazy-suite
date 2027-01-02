@@ -108,6 +108,8 @@ in the song, and the words as they were when it was sung.
   is heard. They are silent while recording.
 - **Silenced stretches:** part of a take can be taken out, and put back. It is only
   marked, never erased, and an older kept take is heard there if there is one.
+- **Cut in two:** a take sung over several parts can become two, each with its own
+  effects. Effects belong to takes only, never to parts: there is one place to look.
 - **Files from elsewhere:** a WAV starting at the song's zero can take the place of a
   take, after cleaning it for instance, or become a new one. The take it replaces goes
   to the deleted ones.

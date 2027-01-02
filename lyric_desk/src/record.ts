@@ -2,7 +2,7 @@
 import { barTimes, tempoOf } from './model/grid.ts'
 import { inSong, muted } from './model/effects.ts'
 import { indexOfSection, newId } from './model/song.ts'
-import { nextNumber, partsUnder, piecesOf, soundOf, voiceSegments, withCut, wordsUnder } from './model/takes.ts'
+import { nextNumber, originOf, partsUnder, piecesOf, soundOf, voiceSegments, withCut, wordsUnder } from './model/takes.ts'
 import type { Loop, Song, Take } from './model/types.ts'
 import type { Run } from './audio/clock.ts'
 import { audioContext, player, type Voice } from './audio/player.ts'
@@ -127,9 +127,11 @@ function keepPass(pass: Pass) {
   const slice = sliceOf(pass, session.delay, recorder.capturedUntil)
   const samples = recorder.read(slice.from, slice.to)
   const { sampleRate } = audioContext()
+  const id = newId()
   const take: Take = {
-    id: newId(),
+    id,
     number: nextNumber(song.takes),
+    sound: { id, start: slice.start },
     start: slice.start,
     duration: samples.length / sampleRate,
     range: pass.range,
@@ -144,7 +146,7 @@ function keepPass(pass: Pass) {
     deleted: false,
   }
   // The sound first: the song is stored with whatever is held here.
-  holdSound(take.id, encodeWav(normalized(samples), sampleRate))
+  holdSound(take.sound.id, encodeWav(normalized(samples), sampleRate))
   changeTakes((takes) => [...takes, take])
   if (recording) set({ recording: { phase: 'on', takes: recording.takes + 1 } })
 }
@@ -198,13 +200,14 @@ export function refreshVoices() {
   if (!segments.length) return player.setVoices([])
   void Promise.all(
     segments.map(async ({ takeId, start, end }): Promise<Voice | null> => {
-      const buffer = await soundBuffer(takeId)
-      const take = state().song?.takes.find((t) => t.id === takeId)
+      const find = () => state().song?.takes.find((t) => t.id === takeId)
+      const buffer = await soundBuffer(find()?.sound.id ?? '')
+      const take = find()
       if (!buffer || !take) return null
       const sound = soundOf(take)
       const { song, effectsOn } = state()
       const effects = inSong(effectsOn ? take.effects : muted(take.effects), song?.grid ? tempoOf(song.grid) : null)
-      return { buffer, offset: sound.start, start: Math.max(start, sound.start), end: Math.min(end, sound.end), effects }
+      return { buffer, offset: originOf(take), start: Math.max(start, sound.start), end: Math.min(end, sound.end), effects }
     })
   ).then((voices) => {
     if (mine === refreshing) player.setVoices(voices.filter((voice) => voice !== null))

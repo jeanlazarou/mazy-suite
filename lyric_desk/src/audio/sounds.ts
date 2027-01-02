@@ -10,15 +10,15 @@ export function holdSounds(sounds: Map<string, Blob>) {
   buffers.clear()
 }
 
-export const holdSound = (takeId: string, blob: Blob) => blobs.set(takeId, blob)
+export const holdSound = (soundId: string, blob: Blob) => blobs.set(soundId, blob)
 export const heldSounds = (): ReadonlyMap<string, Blob> => blobs
 
 /** Null when the sound is missing or damaged. */
-export function soundBuffer(takeId: string): Promise<AudioBuffer | null> {
-  let buffer = buffers.get(takeId)
+export function soundBuffer(soundId: string): Promise<AudioBuffer | null> {
+  let buffer = buffers.get(soundId)
   if (!buffer) {
-    buffer = decode(blobs.get(takeId))
-    buffers.set(takeId, buffer)
+    buffer = decode(blobs.get(soundId))
+    buffers.set(soundId, buffer)
   }
   return buffer
 }

@@ -61,10 +61,12 @@ export function placeInSong(pieces: Piece[], rate: number): Float32Array<ArrayBu
   const track = new Float32Array(pieces.reduce((most, piece) => Math.max(most, at(piece.end)), 0))
   const fade = Math.round(0.006 * rate)
   for (const { start, end, samples, offset } of pieces) {
-    const [from, to, shift] = [at(start), at(end), Math.round(offset * rate)]
-    for (let i = from; i < to; i++) {
-      const edge = Math.min(1, (i - from) / fade, (to - 1 - i) / fade)
-      track[i] = (samples[i - shift] ?? 0) * edge
+    // Where the same sound goes on in the next piece, one fades out as the other fades in.
+    const goesOn = pieces.some((next) => next.start === end && next.samples === samples && next.offset === offset)
+    const [from, last, shift] = [at(start), goesOn ? at(end) + fade : at(end) - 1, Math.round(offset * rate)]
+    for (let i = from; i <= last; i++) {
+      const edge = Math.min(1, (i - from) / fade, (last - i) / fade)
+      track[i] += (samples[i - shift] ?? 0) * edge
     }
   }
   return track

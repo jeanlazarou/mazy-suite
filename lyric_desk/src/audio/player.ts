@@ -343,8 +343,10 @@ export class Player {
   }
 
   private sing(voice: Voice, from: number, to: number, at: number) {
-    const length = to - from
-    if (length < 2 * FADE_S) return
+    if (to - from < 2 * FADE_S) return
+    // Where the same sound goes on in another voice, one fades out as the other fades in.
+    const goesOn = to === voice.end && this.voices.some((v) => v.start === to && v.buffer === voice.buffer && v.offset === voice.offset)
+    const length = to - from + (goesOn ? FADE_S : 0)
     const ctx = audioContext()
     const source = ctx.createBufferSource()
     source.buffer = voice.buffer

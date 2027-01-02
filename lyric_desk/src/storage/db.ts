@@ -23,11 +23,12 @@ let opening: Promise<IDBDatabase> | null = null
 
 function open(): Promise<IDBDatabase> {
   opening ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open('lyric_desk', 3)
+    const request = indexedDB.open('lyric_desk', 4)
     request.onupgradeneeded = () => {
       const db = request.result
-      // Version 1 had no takes. Version 3 has nothing new here: it makes older
-      // tabs close, which would change shared words in one place only.
+      // Version 1 had no takes. Versions 3 and 4 have nothing new here: they make
+      // older tabs close, which would change shared words in one place only, or
+      // erase a sound that the halves of a cut take still play.
       for (const name of ['songs', 'audio', 'takes']) {
         if (!db.objectStoreNames.contains(name)) db.createObjectStore(name)
       }
@@ -94,22 +95,25 @@ export const readSong = (id: string, effects?: Effects) =>
     const keys = (await answer(takes.getAllKeys(takesOfSong(id)))) as [string, string][]
     const blobs = (await answer(takes.getAll(takesOfSong(id)))) as Blob[]
     if (!stored) return null
-    const sounds = new Map(keys.map(([, takeId], i) => [takeId, blobs[i]]))
+    const sounds = new Map(keys.map(([, soundId], i) => [soundId, blobs[i]]))
     return { rev: stored.rev, song: upgrade(stored.song, effects), audio: blob ?? null, sounds }
   })
 
 type Sounds = ReadonlyMap<string, Blob>
 
+/** Once each: takes may share one. */
+const soundIds = (song: Song) => new Set(song.takes.map((take) => take.sound.id))
+
 export const createSong = (song: Song, blob: Blob | null, sounds: Sounds = new Map()) =>
   transact('readwrite', (songs, audio, takes) => {
     songs.add({ rev: 1, song } satisfies Stored, song.id)
     if (blob) audio.put(blob, song.id)
-    for (const { id } of song.takes) if (sounds.has(id)) takes.put(sounds.get(id)!, [song.id, id])
+    for (const id of soundIds(song)) if (sounds.has(id)) takes.put(sounds.get(id)!, [song.id, id])
   })
 
 /**
  * Writes a song read at `rev`, and gives its new one. The sound of new takes
- * goes in with it, and that of takes gone from the song goes out, all or
+ * goes in with it, and one that no take plays any more goes out, all or
  * nothing: a take is never left without its sound.
  */
 export const writeSong = (song: Song, rev: number, sounds: Sounds = new Map()) =>
@@ -117,7 +121,7 @@ export const writeSong = (song: Song, rev: number, sounds: Sounds = new Map()) =
     const stored = (await answer(songs.get(song.id))) as Stored | undefined
     if (stored?.rev !== rev) throw new ConflictError('Changed elsewhere')
     const there = new Set(((await answer(takes.getAllKeys(takesOfSong(song.id)))) as [string, string][]).map(([, id]) => id))
-    for (const { id } of song.takes) {
+    for (const id of soundIds(song)) {
       if (!there.delete(id) && sounds.has(id)) takes.put(sounds.get(id)!, [song.id, id])
     }
     for (const id of there) takes.delete([song.id, id])
